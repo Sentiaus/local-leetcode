@@ -1,6 +1,5 @@
 import json
 import os
-import urllib.request
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -8,6 +7,7 @@ from pydantic import BaseModel
 
 import db
 import judge
+import llm
 import validate
 
 
@@ -105,20 +105,5 @@ def run_question_tests(slug: str, body: RunRequest):
 
 @app.get("/api/llm/ping")
 def ping_llm():
-    url = os.environ["LLM_URL"].rstrip("/") + "/chat/completions"
-    body = {
-        "model": os.environ["LLM_MODEL"],
-        "messages": [{"role": "user", "content": "Reply with the single word: pong"}],
-        "max_tokens": 10,
-    }
-    request = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(request, timeout=60) as response:
-        result = json.load(response)
-    return {
-        "model": os.environ["LLM_MODEL"],
-        "reply": result["choices"][0]["message"]["content"],
-    }
+    reply = llm.ask_llm([{"role": "user", "content": "Reply with the single word: pong"}], 0, 10)
+    return {"model": os.environ["LLM_MODEL"], "reply": reply}
