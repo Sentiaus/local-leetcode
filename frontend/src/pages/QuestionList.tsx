@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listQuestions, type QuestionSummary } from '../api'
 import SettingsDialog from '../components/SettingsDialog'
+import UploadQuestions from '../components/UploadQuestions'
 import './QuestionList.css'
 
 function getStatusMarker(status: QuestionSummary['status']) {
@@ -22,11 +23,13 @@ export default function QuestionList() {
   const [topic, setTopic] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
 
-  useEffect(() => {
+  function loadQuestions() {
     listQuestions()
       .then(setQuestions)
       .catch((error: Error) => setLoadError(error.message))
-  }, [])
+  }
+
+  useEffect(loadQuestions, [])
 
   const allTopics = new Set<string>()
   for (const question of questions) {
@@ -75,6 +78,7 @@ export default function QuestionList() {
               </option>
             ))}
           </select>
+          <UploadQuestions onUploaded={loadQuestions} />
           <button onClick={() => setSettingsOpen(true)}>Settings</button>
         </div>
       </header>
