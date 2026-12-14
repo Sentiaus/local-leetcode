@@ -5,14 +5,40 @@ services:
       - "8000:8000"
     volumes:
       - data:/data
+    environment:
+      RUNNER_URL: http://runner:8001
+    networks:
+      - default
+      - sandbox
     models:
       llm:
         endpoint_var: LLM_URL
         model_var: LLM_MODEL
 
+  runner:
+    build: ./runner
+    init: true
+    networks:
+      - sandbox
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 64
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
 models:
   llm:
     model: ai/llama3.2:3B-Q4_K_M
+
+networks:
+  sandbox:
+    internal: true
 
 volumes:
   data:
