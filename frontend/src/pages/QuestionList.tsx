@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listQuestions, type QuestionSummary } from '../api'
+import SettingsDialog from '../components/SettingsDialog'
 import './QuestionList.css'
 
 function getStatusMarker(status: QuestionSummary['status']) {
@@ -19,6 +20,7 @@ export default function QuestionList() {
   const [search, setSearch] = useState('')
   const [difficulty, setDifficulty] = useState('')
   const [topic, setTopic] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   useEffect(() => {
     listQuestions()
@@ -73,8 +75,10 @@ export default function QuestionList() {
               </option>
             ))}
           </select>
+          <button onClick={() => setSettingsOpen(true)}>Settings</button>
         </div>
       </header>
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
 
       {loadError && <p className="error-text">Couldn't load questions: {loadError}</p>}
       <p className="muted">
