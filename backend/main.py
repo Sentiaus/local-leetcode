@@ -44,10 +44,11 @@ def list_questions():
     connection = db.get_connection()
     rows = connection.execute(
         """
-        SELECT slug, frontend_id, title, difficulty, topics, source
-        FROM questions
-        WHERE python_starter IS NOT NULL
-        ORDER BY id
+        SELECT q.slug, q.frontend_id, q.title, q.difficulty, q.topics, q.source, p.status
+        FROM questions q
+        LEFT JOIN progress p ON p.question_id = q.id
+        WHERE q.python_starter IS NOT NULL
+        ORDER BY q.id
         """
     ).fetchall()
     connection.close()
@@ -67,6 +68,7 @@ def get_question(slug: str):
         connection.close()
         raise HTTPException(status_code=404, detail="Question not found")
     question["test_cases"] = db.get_test_cases(connection, question["id"])
+    question["status"] = db.get_progress_status(connection, question["id"])
     connection.close()
     return question
 
@@ -112,8 +114,13 @@ def run_question_tests(slug: str, body: CodeRequest):
         connection.close()
         raise HTTPException(status_code=404, detail="Question not found")
     test_cases = db.get_test_cases(connection, question["id"])
+    verdict = judge.run_tests(body.code, question["python_starter"], question["description"], test_cases)
+    all_passed = verdict["total"] > 0 and verdict["passed"] == verdict["total"]
+    db.save_draft(connection, question["id"], body.code)
+    db.record_run(connection, question["id"], all_passed)
+    connection.commit()
     connection.close()
-    return judge.run_tests(body.code, question["python_starter"], question["description"], test_cases)
+    return verdict
 
 
 def get_question_or_404(connection, slug):
@@ -122,6 +129,24 @@ def get_question_or_404(connection, slug):
         connection.close()
         raise HTTPException(status_code=404, detail="Question not found")
     return question
+
+
+@app.get("/api/questions/{slug}/draft")
+def get_draft(slug: str):
+    connection = db.get_connection()
+    question = get_question_or_404(connection, slug)
+    draft = db.get_draft(connection, question["id"])
+    connection.close()
+    return {"draft": draft}
+
+
+@app.put("/api/questions/{slug}/draft", status_code=204)
+def save_draft(slug: str, body: CodeRequest):
+    connection = db.get_connection()
+    question = get_question_or_404(connection, slug)
+    db.save_draft(connection, question["id"], body.code)
+    connection.commit()
+    connection.close()
 
 
 @app.get("/api/questions/{slug}/brute-force")

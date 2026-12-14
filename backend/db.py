@@ -64,6 +64,24 @@ def create_tables(connection):
     )
     connection.execute(
         """
+        CREATE TABLE IF NOT EXISTS drafts (
+            question_id INTEGER PRIMARY KEY REFERENCES questions(id),
+            code TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS progress (
+            question_id INTEGER PRIMARY KEY REFERENCES questions(id),
+            status TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    connection.execute(
+        """
         CREATE TABLE IF NOT EXISTS jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             question_id INTEGER NOT NULL REFERENCES questions(id),
@@ -219,3 +237,40 @@ def save_brute_force(connection, question_id, code, source, verified):
         """,
         (question_id, code, source, int(verified)),
     )
+
+
+def get_draft(connection, question_id):
+    row = connection.execute("SELECT code, updated_at FROM drafts WHERE question_id = ?", (question_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def save_draft(connection, question_id, code):
+    connection.execute(
+        """
+        INSERT INTO drafts (question_id, code, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT (question_id) DO UPDATE SET code = excluded.code, updated_at = excluded.updated_at
+        """,
+        (question_id, code),
+    )
+
+
+def record_run(connection, question_id, all_passed):
+    """Marks the question solved when every test passes. A solved question stays solved."""
+    if all_passed:
+        status = "solved"
+    else:
+        status = "attempted"
+    connection.execute(
+        """
+        INSERT INTO progress (question_id, status, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT (question_id) DO UPDATE SET
+            status = CASE WHEN progress.status = 'solved' THEN 'solved' ELSE excluded.status END,
+            updated_at = excluded.updated_at
+        """,
+        (question_id, status),
+    )
+
+
+def get_progress_status(connection, question_id):
+    row = connection.execute("SELECT status FROM progress WHERE question_id = ?", (question_id,)).fetchone()
+    return row["status"] if row else None
