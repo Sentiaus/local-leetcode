@@ -1,17 +1,6 @@
 import { useState } from 'react'
 import type { RunResult, TestCase } from '../api'
-
-export function formatTestInput(input: unknown) {
-  const value = input as { arguments?: Record<string, unknown>; operations?: unknown[] }
-  if (value.arguments && !Array.isArray(value.arguments)) {
-    const parts: string[] = []
-    for (const [name, argument] of Object.entries(value.arguments)) {
-      parts.push(`${name} = ${JSON.stringify(argument)}`)
-    }
-    return parts.join('\n')
-  }
-  return `${JSON.stringify(value.operations)}\n${JSON.stringify(value.arguments)}`
-}
+import { formatTestInput } from '../formatTestInput'
 
 type Props = {
   result: RunResult

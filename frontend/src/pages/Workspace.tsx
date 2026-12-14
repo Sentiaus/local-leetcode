@@ -1,14 +1,26 @@
 import Editor from '@monaco-editor/react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getDraft, getQuestion, runTests, saveDraft, type Question, type RunResult } from '../api'
+import {
+  generateBruteForce,
+  getBruteForce,
+  getDraft,
+  getQuestion,
+  runTests,
+  saveDraft,
+  type BruteForceState,
+  type Question,
+  type RunResult,
+} from '../api'
+import BruteForceTab from '../components/BruteForceTab'
 import DescriptionTab from '../components/DescriptionTab'
 import TestResults from '../components/TestResults'
 import './Workspace.css'
 
-type Tab = 'description'
+type Tab = 'description' | 'brute-force'
 
 const AUTOSAVE_DELAY_MS = 1000
+const JOB_POLL_MS = 2000
 
 export default function Workspace() {
   const { slug = '' } = useParams()
@@ -20,6 +32,7 @@ export default function Workspace() {
   const [running, setRunning] = useState(false)
   const [runResult, setRunResult] = useState<RunResult | null>(null)
   const [runError, setRunError] = useState('')
+  const [bruteForceState, setBruteForceState] = useState<BruteForceState | null>(null)
 
   useEffect(() => {
     Promise.all([getQuestion(slug), getDraft(slug)])
@@ -29,6 +42,35 @@ export default function Workspace() {
       })
       .catch((error: Error) => setLoadError(error.message))
   }, [slug])
+
+  // Opening a question asks for its brute force; the backend skips this if one already exists.
+  useEffect(() => {
+    generateBruteForce(slug)
+      .then(setBruteForceState)
+      .catch(() => setBruteForceState({ brute_force: null, job: null }))
+  }, [slug])
+
+  const jobStatus = bruteForceState?.job?.status
+  const jobActive = jobStatus === 'queued' || jobStatus === 'running'
+  useEffect(() => {
+    if (!jobActive) {
+      return
+    }
+    const timer = setInterval(async () => {
+      const latest = await getBruteForce(slug)
+      setBruteForceState(latest)
+      const stillActive = latest.job?.status === 'queued' || latest.job?.status === 'running'
+      if (!stillActive) {
+        getQuestion(slug).then(setQuestion)
+      }
+    }, JOB_POLL_MS)
+    return () => clearInterval(timer)
+  }, [jobActive, slug])
+
+  function handleBruteForceSaved() {
+    getQuestion(slug).then(setQuestion)
+    getBruteForce(slug).then(setBruteForceState)
+  }
 
   useEffect(() => {
     if (code === null || saveState !== 'unsaved') {
@@ -96,8 +138,16 @@ export default function Workspace() {
           <button className={activeTab === 'description' ? 'tab active' : 'tab'} onClick={() => setActiveTab('description')}>
             Description
           </button>
+          <button className={activeTab === 'brute-force' ? 'tab active' : 'tab'} onClick={() => setActiveTab('brute-force')}>
+            Brute force {jobActive && <span className="pulsing">●</span>}
+          </button>
         </nav>
-        <div className="tab-content">{activeTab === 'description' && <DescriptionTab question={question} />}</div>
+        <div className="tab-content">
+          {activeTab === 'description' && <DescriptionTab question={question} />}
+          {activeTab === 'brute-force' && (
+            <BruteForceTab question={question} state={bruteForceState} onSaved={handleBruteForceSaved} />
+          )}
+        </div>
       </section>
 
       <section className="workspace-right">

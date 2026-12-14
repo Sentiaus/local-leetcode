@@ -153,3 +153,30 @@
   color: var(--text-muted);
   margin-top: 8px;
 }
+
+.brute-force-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.brute-force-editor {
+  height: 380px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.brute-force-actions {
+  margin: 10px 0;
+}
+
+.pulsing {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
