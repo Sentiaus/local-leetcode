@@ -78,13 +78,15 @@ async def add_question(request: Request):
 
     connection = db.get_connection()
     result = db.add_question(connection, question, "user")
-    connection.commit()
-    connection.close()
     if result is None:
+        connection.close()
         raise HTTPException(
             status_code=409,
             detail={"errors": [f"A question with slug '{question['problem_slug']}' already exists"]},
         )
+    jobs.enqueue_job(connection, result["id"], jobs.PRIORITY_BACKGROUND)
+    connection.commit()
+    connection.close()
     return {
         "slug": question["problem_slug"],
         "tests_added": result["tests_added"],
