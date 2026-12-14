@@ -4,6 +4,7 @@ import resource
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -11,6 +12,9 @@ TIMEOUT_SECONDS = 2
 MEMORY_LIMIT_BYTES = 256 * 1024 * 1024
 FILE_SIZE_LIMIT_BYTES = 1 * 1024 * 1024
 MAX_OUTPUT_CHARS = 1_000_000
+MAX_CONCURRENT_RUNS = 2
+
+run_slots = threading.BoundedSemaphore(MAX_CONCURRENT_RUNS)
 
 
 def limit_resources():
@@ -91,7 +95,9 @@ class RunnerHandler(BaseHTTPRequestHandler):
         if not isinstance(stdin, str):
             self.send_json(400, {"error": "'stdin' must be a string"})
             return
-        self.send_json(200, run_python(request["code"], stdin))
+        with run_slots:
+            result = run_python(request["code"], stdin)
+        self.send_json(200, result)
 
 
 if __name__ == "__main__":
