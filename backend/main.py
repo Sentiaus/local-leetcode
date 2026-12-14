@@ -4,8 +4,10 @@ import urllib.request
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel
 
 import db
+import judge
 import validate
 
 
@@ -99,6 +101,36 @@ async def add_question(request: Request):
         "tests_added": result["tests_added"],
         "skipped_examples": result["skipped_examples"],
     }
+
+
+class RunRequest(BaseModel):
+    code: str
+
+
+@app.post("/api/questions/{slug}/run")
+def run_question_tests(slug: str, body: RunRequest):
+    connection = db.get_connection()
+    row = connection.execute(
+        "SELECT id, description, python_starter FROM questions WHERE slug = ? AND python_starter IS NOT NULL",
+        (slug,),
+    ).fetchone()
+    if row is None:
+        connection.close()
+        raise HTTPException(status_code=404, detail="Question not found")
+    test_rows = connection.execute(
+        "SELECT id, input, expected FROM test_cases WHERE question_id = ? ORDER BY id",
+        (row["id"],),
+    ).fetchall()
+    connection.close()
+
+    test_cases = []
+    for test_row in test_rows:
+        test_cases.append({
+            "id": test_row["id"],
+            "input": json.loads(test_row["input"]),
+            "expected": json.loads(test_row["expected"]),
+        })
+    return judge.run_tests(body.code, row["python_starter"], row["description"], test_cases)
 
 
 @app.get("/api/llm/ping")
