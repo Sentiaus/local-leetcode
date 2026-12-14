@@ -29,7 +29,11 @@ Compose injects two env vars into the backend container:
 - 2,913 problems imported; the 152 without Python starter code (SQL, shell, etc.) are stored but hidden from the API. 2,761 visible.
 - Users can add a question by uploading a JSON file in the bank's format (`POST /api/questions`). It is checked for required fields, a valid slug and difficulty, at least one example, and a Python starter that parses.
 - LeetCode starter code has empty method bodies, which isn't valid Python. The validator inserts `pass` into empty bodies before parsing. Every bank starter passes this check.
-- Examples are not converted into test cases automatically (for now).
+- When a question is added (bank import or upload), its examples are parsed into rows in `test_cases` (`backend/parse_examples.py`). Examples that can't be parsed are skipped, and the reason is stored in `questions.skipped_examples` and returned by the API.
+- Parse results on the bank: 6,542 of 6,689 examples (97.8%) become tests; 52 questions end up with no tests. Skips are mostly in-place problems (output is "2, nums = [1,2,_]"), graph problems, and scraped walkthroughs/diagrams instead of Input/Output text.
+- Parsing the whole bank takes ~0.25s on first run and ~0.08s on later startups, so it runs synchronously during startup.
+- Scraped text contains non-breaking spaces (`\xa0`), which JSON doesn't treat as whitespace; the parser replaces them first.
+- Schema changes are not migrated yet. After changing a table, reset the database with `docker compose down -v`.
 
 ## Runner
 
