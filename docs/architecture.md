@@ -23,6 +23,18 @@ Compose injects two env vars into the backend container:
 
 `GET /api/llm/ping` sends a one-line chat completion to confirm the connection works.
 
+## Questions
+
+- The bank (`neenza/leetcode-problems`, pinned to commit `16c26d1`) is baked into the backend image and imported into SQLite on every startup with `INSERT OR IGNORE`, so restarts don't duplicate rows. The database lives in the `data` volume.
+- 2,913 problems imported; the 152 without Python starter code (SQL, shell, etc.) are stored but hidden from the API. 2,761 visible.
+- Users can add a question by uploading a JSON file in the bank's format (`POST /api/questions`). It is checked for required fields, a valid slug and difficulty, at least one example, and a Python starter that parses.
+- LeetCode starter code has empty method bodies, which isn't valid Python. The validator inserts `pass` into empty bodies before parsing. Every bank starter passes this check.
+- Examples are not converted into test cases automatically (for now).
+
+## Test generation (decided, not built)
+
+The bank has no expected outputs or reference solutions. Plan: the LLM writes a brute-force solution, which the user can view and edit, and that brute force produces expected outputs for generated inputs.
+
 ## Question support (v1)
 
 - Python only.
