@@ -3,9 +3,10 @@ import os
 import urllib.request
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 
 import db
+import validate
 
 
 @asynccontextmanager
@@ -59,6 +60,33 @@ def get_question(slug: str):
     for field in ["topics", "examples", "constraints", "hints", "follow_ups"]:
         question[field] = json.loads(question[field])
     return question
+
+
+@app.post("/api/questions", status_code=201)
+async def add_question(request: Request):
+    try:
+        question = json.loads(await request.body())
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail={"errors": ["File is not valid JSON"]})
+
+    errors = validate.validate_question(question)
+    if errors:
+        raise HTTPException(status_code=400, detail={"errors": errors})
+
+    connection = db.get_connection()
+    existing = connection.execute(
+        "SELECT id FROM questions WHERE slug = ?", (question["problem_slug"],)
+    ).fetchone()
+    if existing is not None:
+        connection.close()
+        raise HTTPException(
+            status_code=409,
+            detail={"errors": [f"A question with slug '{question['problem_slug']}' already exists"]},
+        )
+    db.insert_question(connection, question, "user")
+    connection.commit()
+    connection.close()
+    return {"slug": question["problem_slug"]}
 
 
 @app.get("/api/llm/ping")
