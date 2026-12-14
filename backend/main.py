@@ -1,10 +1,23 @@
 import json
 import os
 import urllib.request
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-app = FastAPI(title="local-leetcode")
+import db
+
+
+@asynccontextmanager
+async def lifespan(app):
+    connection = db.get_connection()
+    db.create_tables(connection)
+    db.import_bank(connection)
+    connection.close()
+    yield
+
+
+app = FastAPI(title="local-leetcode", lifespan=lifespan)
 
 
 @app.get("/api/health")

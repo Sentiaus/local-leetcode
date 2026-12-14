@@ -3,6 +3,8 @@ services:
     build: ./backend
     ports:
       - "8000:8000"
+    volumes:
+      - data:/data
     models:
       llm:
         endpoint_var: LLM_URL
@@ -11,3 +13,6 @@ services:
 models:
   llm:
     model: ai/llama3.2:3B-Q4_K_M
+
+volumes:
+  data:
