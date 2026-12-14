@@ -15,9 +15,10 @@ import {
 import BruteForceTab from '../components/BruteForceTab'
 import DescriptionTab from '../components/DescriptionTab'
 import TestResults from '../components/TestResults'
+import TestsTab from '../components/TestsTab'
 import './Workspace.css'
 
-type Tab = 'description' | 'brute-force'
+type Tab = 'description' | 'brute-force' | 'tests'
 
 const AUTOSAVE_DELAY_MS = 1000
 const JOB_POLL_MS = 2000
@@ -141,12 +142,16 @@ export default function Workspace() {
           <button className={activeTab === 'brute-force' ? 'tab active' : 'tab'} onClick={() => setActiveTab('brute-force')}>
             Brute force {jobActive && <span className="pulsing">●</span>}
           </button>
+          <button className={activeTab === 'tests' ? 'tab active' : 'tab'} onClick={() => setActiveTab('tests')}>
+            Tests ({question.test_cases.length})
+          </button>
         </nav>
         <div className="tab-content">
           {activeTab === 'description' && <DescriptionTab question={question} />}
           {activeTab === 'brute-force' && (
             <BruteForceTab question={question} state={bruteForceState} onSaved={handleBruteForceSaved} />
           )}
+          {activeTab === 'tests' && <TestsTab question={question} onDeleted={() => getQuestion(slug).then(setQuestion)} />}
         </div>
       </section>
 

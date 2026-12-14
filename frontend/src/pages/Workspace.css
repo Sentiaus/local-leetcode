@@ -180,3 +180,31 @@
     opacity: 0.4;
   }
 }
+
+.tests-tab h3 {
+  font-size: 15px;
+  margin: 16px 0 8px;
+}
+
+.test-case-card {
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.test-case-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.delete-button {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.delete-button:hover:not(:disabled) {
+  border-color: var(--fail);
+  color: var(--fail);
+}
