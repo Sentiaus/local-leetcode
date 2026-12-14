@@ -53,12 +53,24 @@ def get_question(slug: str):
         "SELECT * FROM questions WHERE slug = ? AND python_starter IS NOT NULL",
         (slug,),
     ).fetchone()
-    connection.close()
     if row is None:
+        connection.close()
         raise HTTPException(status_code=404, detail="Question not found")
     question = dict(row)
-    for field in ["topics", "examples", "constraints", "hints", "follow_ups"]:
+    for field in ["topics", "examples", "constraints", "hints", "follow_ups", "skipped_examples"]:
         question[field] = json.loads(question[field])
+
+    test_rows = connection.execute(
+        "SELECT id, kind, input, expected, source FROM test_cases WHERE question_id = ? ORDER BY id",
+        (question["id"],),
+    ).fetchall()
+    connection.close()
+    question["test_cases"] = []
+    for test_row in test_rows:
+        test_case = dict(test_row)
+        test_case["input"] = json.loads(test_case["input"])
+        test_case["expected"] = json.loads(test_case["expected"])
+        question["test_cases"].append(test_case)
     return question
 
 
@@ -74,19 +86,19 @@ async def add_question(request: Request):
         raise HTTPException(status_code=400, detail={"errors": errors})
 
     connection = db.get_connection()
-    existing = connection.execute(
-        "SELECT id FROM questions WHERE slug = ?", (question["problem_slug"],)
-    ).fetchone()
-    if existing is not None:
-        connection.close()
+    result = db.add_question(connection, question, "user")
+    connection.commit()
+    connection.close()
+    if result is None:
         raise HTTPException(
             status_code=409,
             detail={"errors": [f"A question with slug '{question['problem_slug']}' already exists"]},
         )
-    db.insert_question(connection, question, "user")
-    connection.commit()
-    connection.close()
-    return {"slug": question["problem_slug"]}
+    return {
+        "slug": question["problem_slug"],
+        "tests_added": result["tests_added"],
+        "skipped_examples": result["skipped_examples"],
+    }
 
 
 @app.get("/api/llm/ping")
