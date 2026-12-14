@@ -1,11 +1,13 @@
 import json
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 import db
+import jobs
 import judge
 import llm
 import validate
@@ -17,6 +19,7 @@ async def lifespan(app):
     db.create_tables(connection)
     db.import_bank(connection)
     connection.close()
+    threading.Thread(target=jobs.run_worker, daemon=True).start()
     yield
 
 
