@@ -1,0 +1,64 @@
+.question-list-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.question-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.question-list-header h1 {
+  font-size: 22px;
+  margin: 0;
+}
+
+.question-list-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.question-list-filters input {
+  width: 240px;
+}
+
+.question-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.question-table th {
+  text-align: left;
+  color: var(--text-muted);
+  font-weight: normal;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.question-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.question-table tr:hover td {
+  background: var(--panel);
+}
+
+.status-column {
+  width: 28px;
+  text-align: center;
+}
+
+.status-solved {
+  color: var(--pass);
+}
+
+.status-attempted {
+  color: var(--medium);
+  font-size: 10px;
+}
