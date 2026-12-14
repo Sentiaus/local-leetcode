@@ -2,6 +2,7 @@ import Editor from '@monaco-editor/react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
+  analyzeComplexity,
   generateBruteForce,
   getBruteForce,
   getDraft,
@@ -9,10 +10,12 @@ import {
   runTests,
   saveDraft,
   type BruteForceState,
+  type ComplexityAnalysis,
   type Question,
   type RunResult,
 } from '../api'
 import BruteForceTab from '../components/BruteForceTab'
+import ComplexityPanel from '../components/ComplexityPanel'
 import DescriptionTab from '../components/DescriptionTab'
 import TestResults from '../components/TestResults'
 import TestsTab from '../components/TestsTab'
@@ -34,6 +37,10 @@ export default function Workspace() {
   const [runResult, setRunResult] = useState<RunResult | null>(null)
   const [runError, setRunError] = useState('')
   const [bruteForceState, setBruteForceState] = useState<BruteForceState | null>(null)
+  const [bottomPanel, setBottomPanel] = useState<'results' | 'complexity'>('results')
+  const [complexity, setComplexity] = useState<ComplexityAnalysis | null>(null)
+  const [complexityError, setComplexityError] = useState<unknown>(null)
+  const [analyzing, setAnalyzing] = useState(false)
 
   useEffect(() => {
     Promise.all([getQuestion(slug), getDraft(slug)])
@@ -102,6 +109,7 @@ export default function Workspace() {
     }
     setRunning(true)
     setRunError('')
+    setBottomPanel('results')
     try {
       const result = await runTests(slug, code)
       setRunResult(result)
@@ -114,6 +122,22 @@ export default function Workspace() {
       setRunError((error as Error).message)
     } finally {
       setRunning(false)
+    }
+  }
+
+  async function handleAnalyze() {
+    if (code === null) {
+      return
+    }
+    setBottomPanel('complexity')
+    setAnalyzing(true)
+    setComplexityError(null)
+    try {
+      setComplexity(await analyzeComplexity(slug, code))
+    } catch (error) {
+      setComplexityError(error)
+    } finally {
+      setAnalyzing(false)
     }
   }
 
@@ -165,6 +189,9 @@ export default function Workspace() {
           </span>
           <div className="toolbar-buttons">
             <button onClick={handleReset}>Reset</button>
+            <button onClick={handleAnalyze} disabled={analyzing}>
+              Analyze complexity
+            </button>
             <button className="primary" onClick={handleRun} disabled={running}>
               {running ? 'Running…' : 'Run tests'}
             </button>
@@ -180,9 +207,27 @@ export default function Workspace() {
           />
         </div>
         <div className="results-panel">
-          {runError && <p className="error-text">{runError}</p>}
-          {!runResult && !runError && <p className="muted">Run your code to see test results.</p>}
-          {runResult && <TestResults result={runResult} testCases={question.test_cases} />}
+          <div className="panel-switcher">
+            <button className={bottomPanel === 'results' ? 'tab active' : 'tab'} onClick={() => setBottomPanel('results')}>
+              Test results
+            </button>
+            <button
+              className={bottomPanel === 'complexity' ? 'tab active' : 'tab'}
+              onClick={() => setBottomPanel('complexity')}
+            >
+              Complexity
+            </button>
+          </div>
+          {bottomPanel === 'results' && (
+            <>
+              {runError && <p className="error-text">{runError}</p>}
+              {!runResult && !runError && <p className="muted">Run your code to see test results.</p>}
+              {runResult && <TestResults result={runResult} testCases={question.test_cases} />}
+            </>
+          )}
+          {bottomPanel === 'complexity' && (
+            <ComplexityPanel analysis={complexity} error={complexityError} loading={analyzing} />
+          )}
         </div>
       </section>
     </div>

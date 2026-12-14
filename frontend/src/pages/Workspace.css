@@ -208,3 +208,25 @@
   border-color: var(--fail);
   color: var(--fail);
 }
+
+.panel-switcher {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.complexity-values {
+  display: flex;
+  gap: 32px;
+  margin-bottom: 8px;
+}
+
+.complexity-values div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.complexity-values code {
+  font-size: 18px;
+}
