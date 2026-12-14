@@ -199,6 +199,42 @@ def delete_generated_test(test_case_id: int):
     connection.close()
 
 
+@app.post("/api/brute-forces/generate-all", status_code=202)
+def generate_all_brute_forces():
+    """Queues every visible question that has no brute force yet. Not run by default; the whole bank takes hours."""
+    connection = db.get_connection()
+    rows = connection.execute(
+        """
+        SELECT id FROM questions
+        WHERE python_starter IS NOT NULL
+        AND id NOT IN (SELECT question_id FROM brute_forces)
+        AND id NOT IN (SELECT question_id FROM jobs WHERE status IN ('queued', 'running'))
+        ORDER BY id
+        """
+    ).fetchall()
+    for row in rows:
+        jobs.enqueue_job(connection, row["id"], jobs.PRIORITY_BACKGROUND)
+    connection.commit()
+    connection.close()
+    return {"queued": len(rows)}
+
+
+@app.get("/api/jobs")
+def get_job_summary():
+    connection = db.get_connection()
+    counts = {"queued": 0, "running": 0, "done": 0, "failed": 0}
+    for row in connection.execute("SELECT status, COUNT(*) AS count FROM jobs GROUP BY status"):
+        counts[row["status"]] = row["count"]
+    running = connection.execute(
+        """
+        SELECT q.slug, j.started_at FROM jobs j JOIN questions q ON q.id = j.question_id
+        WHERE j.status = 'running'
+        """
+    ).fetchone()
+    connection.close()
+    return {"counts": counts, "running": dict(running) if running else None}
+
+
 @app.get("/api/llm/ping")
 def ping_llm():
     reply = llm.ask_llm([{"role": "user", "content": "Reply with the single word: pong"}], 0, 10)
