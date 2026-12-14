@@ -1,9 +1,11 @@
 import json
+import mimetypes
 import os
 import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import brute_force
@@ -25,7 +27,11 @@ async def lifespan(app):
     yield
 
 
+# The slim Python image doesn't know .webp, so it would be served as text/plain.
+mimetypes.add_type("image/webp", ".webp")
+
 app = FastAPI(title="local-leetcode", lifespan=lifespan)
+app.mount("/bank-images", StaticFiles(directory="bank/images"), name="bank-images")
 
 
 @app.get("/api/health")

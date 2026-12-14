@@ -6,6 +6,8 @@ from parse_examples import parse_examples
 
 DB_PATH = os.environ.get("DB_PATH", "/data/app.db")
 BANK_PATH = os.environ.get("BANK_PATH", "/app/bank/merged_problems.json")
+IMAGE_MAP_PATH = os.environ.get("IMAGE_MAP_PATH", "/app/bank/images/image_map.json")
+IMAGE_URL_PREFIX = "/bank-images/"
 
 
 def get_connection():
@@ -130,10 +132,23 @@ def add_question(connection, question, source):
     return {"id": question_id, "tests_added": len(test_cases), "skipped_examples": skipped}
 
 
+def use_local_images(question, image_map):
+    """Points example images at the copies packaged into the image. Images that couldn't be packaged are dropped."""
+    for example in question.get("examples", []):
+        local_images = []
+        for url in example.get("images") or []:
+            if url in image_map:
+                local_images.append(IMAGE_URL_PREFIX + image_map[url])
+        example["images"] = local_images
+
+
 def import_bank(connection):
     with open(BANK_PATH) as file:
         questions = json.load(file)["questions"]
+    with open(IMAGE_MAP_PATH) as file:
+        image_map = json.load(file)
     for question in questions:
+        use_local_images(question, image_map)
         add_question(connection, question, "bank")
     connection.commit()
 
