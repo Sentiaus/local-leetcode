@@ -121,10 +121,25 @@ def convert_input(value, type_text, namespace):
     return value
 
 
+def find_tree_node(root, value):
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if node is None:
+            continue
+        if node.val == value:
+            return node
+        stack.append(node.left)
+        stack.append(node.right)
+    return None
+
+
 def convert_output(value, type_text):
     node_type = get_node_type(type_text)
     if node_type == "unsupported":
         raise TypeError(f"Outputs of type '{type_text}' are not supported yet")
+    if is_list_of(type_text) and value is None:
+        return None
     if node_type == "ListNode":
         if is_list_of(type_text):
             return [linked_list_to_array(item) for item in value]
@@ -141,8 +156,20 @@ def convert_output(value, type_text):
 def run_function_test(namespace, shape, test_input):
     parameter_types = shape["parameter_types"]
     arguments = []
+    root = None
+    uses_node_references = False
     for name in shape["parameters"]:
-        arguments.append(convert_input(test_input["arguments"][name], parameter_types.get(name), namespace))
+        raw_value = test_input["arguments"][name]
+        is_tree_parameter = get_node_type(parameter_types.get(name)) == "TreeNode"
+        # Problems like Lowest Common Ancestor pass "p = 5", meaning the node with value 5 in the root tree.
+        if is_tree_parameter and root is not None and not isinstance(raw_value, list):
+            arguments.append(find_tree_node(root, raw_value))
+            uses_node_references = True
+            continue
+        argument = convert_input(raw_value, parameter_types.get(name), namespace)
+        if is_tree_parameter and root is None:
+            root = argument
+        arguments.append(argument)
 
     solution = namespace["Solution"]()
     result = getattr(solution, shape["method"])(*arguments)
@@ -151,6 +178,8 @@ def run_function_test(namespace, shape, test_input):
     if shape["return_type"] == "None":
         first_name = shape["parameters"][0]
         return convert_output(arguments[0], parameter_types.get(first_name))
+    if uses_node_references and get_node_type(shape["return_type"]) == "TreeNode" and result is not None:
+        return result.val
     return convert_output(result, shape["return_type"])
 
 
