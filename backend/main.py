@@ -6,11 +6,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
+import brute_force
 import db
 import jobs
 import judge
 import llm
 import validate
+from parse_examples import find_starter_shape
 
 
 @asynccontextmanager
@@ -90,12 +92,12 @@ async def add_question(request: Request):
     }
 
 
-class RunRequest(BaseModel):
+class CodeRequest(BaseModel):
     code: str
 
 
 @app.post("/api/questions/{slug}/run")
-def run_question_tests(slug: str, body: RunRequest):
+def run_question_tests(slug: str, body: CodeRequest):
     connection = db.get_connection()
     question = db.get_question_by_slug(connection, slug)
     if question is None:
@@ -104,6 +106,80 @@ def run_question_tests(slug: str, body: RunRequest):
     test_cases = db.get_test_cases(connection, question["id"])
     connection.close()
     return judge.run_tests(body.code, question["python_starter"], question["description"], test_cases)
+
+
+def get_question_or_404(connection, slug):
+    question = db.get_question_by_slug(connection, slug)
+    if question is None:
+        connection.close()
+        raise HTTPException(status_code=404, detail="Question not found")
+    return question
+
+
+@app.get("/api/questions/{slug}/brute-force")
+def get_brute_force(slug: str):
+    connection = db.get_connection()
+    question = get_question_or_404(connection, slug)
+    result = {
+        "brute_force": db.get_brute_force(connection, question["id"]),
+        "job": jobs.get_latest_job(connection, question["id"]),
+    }
+    connection.close()
+    return result
+
+
+@app.post("/api/questions/{slug}/brute-force/generate", status_code=202)
+def generate_brute_force(slug: str):
+    """Called by the UI when a question is opened. Does nothing if a brute force already exists."""
+    connection = db.get_connection()
+    question = get_question_or_404(connection, slug)
+    if db.get_brute_force(connection, question["id"]) is None:
+        jobs.enqueue_job(connection, question["id"], jobs.PRIORITY_OPENED)
+        connection.commit()
+    result = {
+        "brute_force": db.get_brute_force(connection, question["id"]),
+        "job": jobs.get_latest_job(connection, question["id"]),
+    }
+    connection.close()
+    return result
+
+
+@app.put("/api/questions/{slug}/brute-force")
+def edit_brute_force(slug: str, body: CodeRequest):
+    connection = db.get_connection()
+    question = get_question_or_404(connection, slug)
+    if jobs.get_active_job(connection, question["id"]) is not None:
+        connection.close()
+        raise HTTPException(status_code=409, detail={"errors": ["A brute force is being generated for this question. Try again when it finishes."]})
+    shape = find_starter_shape(question["python_starter"])
+    if shape is None:
+        connection.close()
+        raise HTTPException(status_code=400, detail={"errors": ["This question's starter code shape is not supported"]})
+
+    example_tests = db.get_test_cases(connection, question["id"], "example")
+    if example_tests:
+        passed, verdict = brute_force.check_against_examples(body.code, question, example_tests)
+        if not passed:
+            connection.close()
+            raise HTTPException(
+                status_code=400,
+                detail={"errors": ["The brute force must pass every example test"], "results": verdict},
+            )
+
+    # Generated tests keep their inputs, but their expected outputs come from the new brute force.
+    old_generated_tests = db.get_test_cases(connection, question["id"], "generated")
+    inputs = [test_case["input"] for test_case in old_generated_tests]
+    new_generated_tests = brute_force.build_generated_tests(body.code, shape, inputs)
+
+    db.save_brute_force(connection, question["id"], body.code, "user", bool(example_tests))
+    db.replace_generated_tests(connection, question["id"], new_generated_tests)
+    connection.commit()
+    connection.close()
+    return {
+        "verified": bool(example_tests),
+        "generated_tests_kept": len(new_generated_tests),
+        "generated_tests_dropped": len(old_generated_tests) - len(new_generated_tests),
+    }
 
 
 @app.get("/api/llm/ping")
