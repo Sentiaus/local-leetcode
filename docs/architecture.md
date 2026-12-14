@@ -104,6 +104,30 @@ Questions with no parsed examples get one attempt, saved as `verified = false`.
 
 **Known problem:** "usable" only means the brute force didn't crash. Inputs that break the problem's guarantees still produce an expected value. In a Two Sum run, 4 of 7 generated tests were bad: 3 had no valid answer, and 1 had two valid answers. For now these are deleted by hand.
 
+## UI
+
+React + TypeScript + Vite, in `frontend/`. Built in a Node stage of `backend/Dockerfile` (via Compose `additional_contexts`) and served by FastAPI, so the app is still one container. Any non-API path returns `index.html` so URLs like `/questions/two-sum` work on refresh.
+
+- **Offline Monaco.** `@monaco-editor/react` loads Monaco from a CDN by default. `frontend/src/monaco.ts` bundles the editor core and Python highlighting instead. Checked by loading the production build in headless Chrome with every non-localhost address blocked: the editor and images still render.
+- **Screens.** Question list (search, difficulty and topic filters, solved/attempted markers, Settings, Upload) and a workspace (Description / Brute force / Tests tabs on the left; editor, Test results and Complexity panels on the right).
+- **Drafts and progress** are stored in SQLite (`drafts`, `progress`), not browser localStorage, so they survive clearing the browser and will carry over to a desktop wrapper like Tauri, which would talk to the same backend. Drafts autosave 1s after typing stops. A question becomes `solved` when every test passes and stays solved.
+- **Brute force on open.** The workspace calls `POST .../brute-force/generate` when opened and polls every 2s while the job is queued or running, then reloads the question to show the new generated tests.
+- **Complexity analysis** has a UI panel that calls `POST /api/questions/{slug}/complexity`. The backend endpoint isn't built yet, so the panel says it isn't available.
+- **Upload** accepts JSON files dropped anywhere on the list page or picked with the Upload button. Each file is sent separately for now and gets its own result (added + skipped examples, or validation errors).
+
+## Example images
+
+1,271 images referenced by the bank's examples are downloaded and converted in a Docker build stage (`backend/scripts/package_images.py`), not committed to git, so the repo stays small and LeetCode's images aren't redistributed. Docker caches the stage, so later builds don't download again.
+
+| Approach | Size |
+| --- | --- |
+| Originals | 45.2 MB |
+| Removing duplicate files (only 4) | 45.1 MB |
+| PNG → lossless WebP, JPEG → WebP q80, GIF → animated WebP (used) | ~15 MB |
+| Everything lossy WebP | ~11 MB |
+
+PNGs are diagrams, so they stay pixel-exact; JPEGs were already lossy. Downloads retry 4 times; images that still fail are skipped instead of failing the build. 1,269 of 1,271 are packaged; the other two URLs aren't images (an error page and a draw.io file). The slim Python image doesn't know `.webp`, so `main.py` registers the MIME type.
+
 ## Question support (v1)
 
 - Python only.
