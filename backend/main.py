@@ -222,7 +222,7 @@ def generate_all_brute_forces():
 @app.get("/api/jobs")
 def get_job_summary():
     connection = db.get_connection()
-    counts = {"queued": 0, "running": 0, "done": 0, "failed": 0}
+    counts = {"queued": 0, "running": 0, "done": 0, "failed": 0, "cancelled": 0}
     for row in connection.execute("SELECT status, COUNT(*) AS count FROM jobs GROUP BY status"):
         counts[row["status"]] = row["count"]
     running = connection.execute(
@@ -233,6 +233,18 @@ def get_job_summary():
     ).fetchone()
     connection.close()
     return {"counts": counts, "running": dict(running) if running else None}
+
+
+@app.post("/api/jobs/cancel-queued")
+def cancel_queued_jobs():
+    """Stops a generate-all run. The job currently running is allowed to finish."""
+    connection = db.get_connection()
+    cursor = connection.execute(
+        "UPDATE jobs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP WHERE status = 'queued'"
+    )
+    connection.commit()
+    connection.close()
+    return {"cancelled": cursor.rowcount}
 
 
 @app.get("/api/llm/ping")
