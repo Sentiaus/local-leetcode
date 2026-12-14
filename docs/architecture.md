@@ -73,9 +73,36 @@ Known limits:
 - "Any order" only relaxes the outer list. Group Anagrams-style answers where inner order is also free can fail incorrectly. Relaxing inner lists too would let wrong answers to problems like Permutations pass.
 - "Any order" is detected by the phrase in the description, so it can be wrong for questions that phrase it differently.
 
-## Test generation (decided, not built)
+## Brute force and generated tests
 
-The bank has no expected outputs or reference solutions. Plan: the LLM writes a brute-force solution, which the user can view and edit, and that brute force produces expected outputs for generated inputs.
+The bank has no reference solutions, so expected outputs for generated tests come from a brute-force solution: slow but obviously correct.
+
+**Flow for one question** (`backend/brute_force.py`):
+
+1. The LLM writes a brute force from the description, examples, constraints, and starter code.
+2. It is checked against the example tests. On failure, the model is shown the failing input, expected output, and what it got, and tries again: up to 3 attempts.
+3. The LLM writes 10 small inputs (JSON). Inputs in the wrong shape, duplicates, and copies of examples are dropped.
+4. The brute force runs on each input; its output becomes the expected value. Inputs it crashes or times out on are dropped.
+5. The brute force and generated tests are saved (`brute_forces`, `test_cases` with `source = 'generated'`).
+
+Questions with no parsed examples get one attempt, saved as `verified = false`.
+
+**Jobs** (`backend/jobs.py`): generation runs in a SQLite `jobs` table worked by one background thread, one job at a time (the model runs on one GPU, so parallel jobs only slow each other down). Jobs left `running` by a shutdown go back to `queued` on startup. Opening a question uses priority 1; uploads and generate-all use priority 0, so an opened question jumps the queue.
+
+**Endpoints:**
+
+- `POST /api/questions/{slug}/brute-force/generate`: the UI calls this when a question is opened. Queues generation if there is no brute force yet. It's a POST, not part of `GET /api/questions/{slug}`, because GETs shouldn't change data (browsers and tools may send them on their own, e.g. prefetching).
+- `GET /api/questions/{slug}/brute-force`: the brute force and its latest job.
+- `PUT /api/questions/{slug}/brute-force`: save an edited brute force. Rejected (400, with per-test results) if it fails any example, and rejected (409) while a job is running for that question. Existing generated inputs are kept and their expected outputs recomputed with the new code.
+- `DELETE /api/test-cases/{id}`: delete a generated test. Example tests can't be deleted.
+- `POST /api/brute-forces/generate-all`: queue every question without a brute force. Not run by default; the whole bank takes ~10.5 hours.
+- `POST /api/jobs/cancel-queued`: stop a generate-all run; the running job finishes.
+- `GET /api/jobs`: counts by status and the job currently running.
+- Uploading a question queues its brute force automatically.
+
+**Measured** (17 questions, Llama 3.2 3B at ~33 tokens/s): ~14s per question on average, 24s worst. 15/17 verified (13 on the first attempt). 8.9/10 inputs usable on average, but design problems are much worse (LRU Cache, Min Stack: 0-1 usable) because the model gives methods the wrong number of arguments. Adding an explicit rule about argument counts to the prompt didn't help.
+
+**Known problem:** "usable" only means the brute force didn't crash. Inputs that break the problem's guarantees still produce an expected value. In a Two Sum run, 4 of 7 generated tests were bad: 3 had no valid answer, and 1 had two valid answers. For now these are deleted by hand.
 
 ## Question support (v1)
 
