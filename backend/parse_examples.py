@@ -31,8 +31,20 @@ def find_starter_shape(starter):
         if len(public_methods) != 1:
             return None
         method = public_methods[0]
-        parameters = [argument.arg for argument in method.args.args[1:]]
-        return {"kind": "function", "method": method.name, "parameters": parameters}
+        parameters = []
+        parameter_types = {}
+        for argument in method.args.args[1:]:
+            parameters.append(argument.arg)
+            if argument.annotation is not None:
+                parameter_types[argument.arg] = ast.unparse(argument.annotation)
+        return_type = ast.unparse(method.returns) if method.returns is not None else None
+        return {
+            "kind": "function",
+            "method": method.name,
+            "parameters": parameters,
+            "parameter_types": parameter_types,
+            "return_type": return_type,
+        }
     return {"kind": "design", "class_name": the_class.name}
 
 
