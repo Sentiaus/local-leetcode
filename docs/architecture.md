@@ -31,6 +31,22 @@ Compose injects two env vars into the backend container:
 - LeetCode starter code has empty method bodies, which isn't valid Python. The validator inserts `pass` into empty bodies before parsing. Every bank starter passes this check.
 - Examples are not converted into test cases automatically (for now).
 
+## Runner
+
+A small HTTP server (`runner/server.py`, standard library only) on port 8001. Only the backend can reach it.
+
+- `POST /run` with `{"code": "...", "stdin": "..."}` returns `stdout`, `stderr`, `exit_code`, `timed_out`, `duration_ms`.
+- Each run is a fresh `python -I` subprocess in a temp directory, with a 2s timeout, 256MB address-space limit, and 1MB max file size. Its whole process group is killed after it finishes.
+- Container limits: `internal` network (no internet), read-only filesystem except a 64MB `/tmp`, 512MB memory, 1 CPU, 64 processes, all Linux capabilities dropped, non-root user.
+- `init: true` puts a tiny init process at PID 1 to reap zombie processes. Without it, a fork bomb left 60+ zombies that used up the process limit and froze the runner.
+
+Checked against hostile code: infinite loop (killed at 2s), 1GB allocation (MemoryError), network access (no DNS), writing outside `/tmp` (read-only), 5MB file (too large), fork bomb (process limit, cleaned up), background child (killed), killing the server (container restarts).
+
+Known limits:
+
+- Submitted code runs as the same user as the server, so it can kill the server. `restart: unless-stopped` brings it back in a few seconds. Running code as a separate user would need the server to run as root.
+- A script that leaves a background process holding stdout will hit the timeout, because the server waits for output to close.
+
 ## Test generation (decided, not built)
 
 The bank has no expected outputs or reference solutions. Plan: the LLM writes a brute-force solution, which the user can view and edit, and that brute force produces expected outputs for generated inputs.
