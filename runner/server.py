@@ -44,6 +44,12 @@ def run_python(code, stdin):
             stdout, stderr = process.communicate()
         duration_ms = round((time.monotonic() - started) * 1000)
 
+        # The script may have left background child processes running.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
     return {
         "stdout": stdout[:MAX_OUTPUT_CHARS],
         "stderr": stderr[:MAX_OUTPUT_CHARS],
