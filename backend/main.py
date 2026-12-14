@@ -3,7 +3,7 @@ import os
 import urllib.request
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 import db
 
@@ -23,6 +23,42 @@ app = FastAPI(title="local-leetcode", lifespan=lifespan)
 @app.get("/api/health")
 def get_health():
     return {"status": "ok"}
+
+
+@app.get("/api/questions")
+def list_questions():
+    connection = db.get_connection()
+    rows = connection.execute(
+        """
+        SELECT slug, frontend_id, title, difficulty, topics, source
+        FROM questions
+        WHERE python_starter IS NOT NULL
+        ORDER BY id
+        """
+    ).fetchall()
+    connection.close()
+    questions = []
+    for row in rows:
+        question = dict(row)
+        question["topics"] = json.loads(question["topics"])
+        questions.append(question)
+    return questions
+
+
+@app.get("/api/questions/{slug}")
+def get_question(slug: str):
+    connection = db.get_connection()
+    row = connection.execute(
+        "SELECT * FROM questions WHERE slug = ? AND python_starter IS NOT NULL",
+        (slug,),
+    ).fetchone()
+    connection.close()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Question not found")
+    question = dict(row)
+    for field in ["topics", "examples", "constraints", "hints", "follow_ups"]:
+        question[field] = json.loads(question[field])
+    return question
 
 
 @app.get("/api/llm/ping")
