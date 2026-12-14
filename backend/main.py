@@ -5,6 +5,7 @@ import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -282,3 +283,18 @@ def cancel_queued_jobs():
 def ping_llm():
     reply = llm.ask_llm([{"role": "user", "content": "Reply with the single word: pong"}], 0, 10)
     return {"model": os.environ["LLM_MODEL"], "reply": reply}
+
+
+# The built UI. Any path that isn't an API route or a real file gets index.html, so the
+# browser-side router can handle URLs like /questions/two-sum on refresh.
+if os.path.isdir("static"):
+    app.mount("/assets", StaticFiles(directory="static/assets"), name="assets")
+
+    @app.get("/{path:path}")
+    def serve_ui(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found")
+        file_path = os.path.join("static", path)
+        if path and os.path.isfile(file_path):
+            return FileResponse(file_path)
+        return FileResponse("static/index.html")
