@@ -51,6 +51,28 @@ Known limits:
 - Submitted code runs as the same user as the server, so it can kill the server. `restart: unless-stopped` brings it back in a few seconds. Running code as a separate user would need the server to run as root.
 - A script that leaves a background process holding stdout will hit the timeout, because the server waits for output to close.
 
+## Running tests
+
+`POST /api/questions/{slug}/run` with `{"code": "..."}` runs every test for the question and returns pass/fail, expected vs actual, captured `print` output, errors, and timing per test.
+
+- **One process per test** (`backend/judge.py`). Each test starts clean, so module-level state can't leak between tests, and one slow test can't eat another's time budget. Cost: ~60ms per test.
+- **Runner concurrency cap: 2 processes.** Extra requests wait for a free slot; the 2s timeout starts only once a process starts, so waiting doesn't count against you.
+- **Harness** (`backend/runner_harness.py`) is a fixed script sent to the runner with the user's code and one test on stdin. It:
+  - Pre-imports what LeetCode does (`typing`, `collections`, `heapq`, `math`, ...) and defines `ListNode` / `TreeNode`.
+  - Runs user code as `solution.py`, so tracebacks show the user's own line numbers and hide harness frames.
+  - Converts inputs/outputs based on the starter's type annotations: `ListNode`, `TreeNode`, and `List[...]` of either, using LeetCode's array format.
+  - In-place problems (return type `None`) are judged on the first argument after the call.
+  - Node-reference problems (e.g. Lowest Common Ancestor, `p = 5`) look up the node with that value in the first tree argument and judge returned nodes by value.
+  - Captures `print` output separately from the result.
+- **Comparison** (`backend/compare.py`, runs in the backend, not the sandbox): floats within `1e-5`, `True` never equals `1`, and if the description says "any order", the outer list may be in any order (inner lists must still match).
+
+Whole-bank check: each question's first test run against its unmodified starter code. 2,697 of 2,709 run cleanly through the harness. The 12 that don't are unsupported in v1: custom `Node` types (N-ary trees, random pointers, quad trees), `NestedInteger`, and one bank data error (Throne Inheritance writes "no arguments" as `[null]`).
+
+Known limits:
+
+- "Any order" only relaxes the outer list. Group Anagrams-style answers where inner order is also free can fail incorrectly. Relaxing inner lists too would let wrong answers to problems like Permutations pass.
+- "Any order" is detected by the phrase in the description, so it can be wrong for questions that phrase it differently.
+
 ## Test generation (decided, not built)
 
 The bank has no expected outputs or reference solutions. Plan: the LLM writes a brute-force solution, which the user can view and edit, and that brute force produces expected outputs for generated inputs.
