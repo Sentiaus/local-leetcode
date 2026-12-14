@@ -182,6 +182,21 @@ def edit_brute_force(slug: str, body: CodeRequest):
     }
 
 
+@app.delete("/api/test-cases/{test_case_id}", status_code=204)
+def delete_generated_test(test_case_id: int):
+    connection = db.get_connection()
+    row = connection.execute("SELECT source FROM test_cases WHERE id = ?", (test_case_id,)).fetchone()
+    if row is None:
+        connection.close()
+        raise HTTPException(status_code=404, detail="Test case not found")
+    if row["source"] != "generated":
+        connection.close()
+        raise HTTPException(status_code=400, detail={"errors": ["Only generated tests can be deleted"]})
+    connection.execute("DELETE FROM test_cases WHERE id = ?", (test_case_id,))
+    connection.commit()
+    connection.close()
+
+
 @app.get("/api/llm/ping")
 def ping_llm():
     reply = llm.ask_llm([{"role": "user", "content": "Reply with the single word: pong"}], 0, 10)
