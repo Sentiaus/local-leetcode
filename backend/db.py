@@ -9,12 +9,14 @@ BANK_PATH = os.environ.get("BANK_PATH", "/app/bank/merged_problems.json")
 
 
 def get_connection():
-    connection = sqlite3.connect(DB_PATH)
+    connection = sqlite3.connect(DB_PATH, timeout=30)
     connection.row_factory = sqlite3.Row
     return connection
 
 
 def create_tables(connection):
+    # WAL lets the background worker write while API requests read.
+    connection.execute("PRAGMA journal_mode=WAL")
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS questions (
@@ -44,6 +46,31 @@ def create_tables(connection):
             input TEXT NOT NULL,
             expected TEXT NOT NULL,
             source TEXT NOT NULL
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS brute_forces (
+            question_id INTEGER PRIMARY KEY REFERENCES questions(id),
+            code TEXT NOT NULL,
+            source TEXT NOT NULL,
+            verified INTEGER NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS jobs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            question_id INTEGER NOT NULL REFERENCES questions(id),
+            status TEXT NOT NULL,
+            priority INTEGER NOT NULL DEFAULT 0,
+            error TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            started_at TEXT,
+            finished_at TEXT
         )
         """
     )
@@ -109,3 +136,71 @@ def import_bank(connection):
     for question in questions:
         add_question(connection, question, "bank")
     connection.commit()
+
+
+def get_question_by_slug(connection, slug):
+    """Returns a visible (Python) question with its JSON fields decoded, or None."""
+    row = connection.execute(
+        "SELECT * FROM questions WHERE slug = ? AND python_starter IS NOT NULL",
+        (slug,),
+    ).fetchone()
+    if row is None:
+        return None
+    question = dict(row)
+    for field in ["topics", "examples", "constraints", "hints", "follow_ups", "skipped_examples"]:
+        question[field] = json.loads(question[field])
+    return question
+
+
+def get_question_by_id(connection, question_id):
+    row = connection.execute("SELECT slug FROM questions WHERE id = ?", (question_id,)).fetchone()
+    return get_question_by_slug(connection, row["slug"])
+
+
+def get_test_cases(connection, question_id, source=None):
+    if source is None:
+        rows = connection.execute(
+            "SELECT * FROM test_cases WHERE question_id = ? ORDER BY id", (question_id,)
+        ).fetchall()
+    else:
+        rows = connection.execute(
+            "SELECT * FROM test_cases WHERE question_id = ? AND source = ? ORDER BY id", (question_id, source)
+        ).fetchall()
+    test_cases = []
+    for row in rows:
+        test_case = dict(row)
+        test_case["input"] = json.loads(test_case["input"])
+        test_case["expected"] = json.loads(test_case["expected"])
+        test_cases.append(test_case)
+    return test_cases
+
+
+def replace_generated_tests(connection, question_id, test_cases):
+    connection.execute("DELETE FROM test_cases WHERE question_id = ? AND source = 'generated'", (question_id,))
+    for test_case in test_cases:
+        connection.execute(
+            "INSERT INTO test_cases (question_id, kind, input, expected, source) VALUES (?, ?, ?, ?, 'generated')",
+            (question_id, test_case["kind"], json.dumps(test_case["input"]), json.dumps(test_case["expected"])),
+        )
+
+
+def get_brute_force(connection, question_id):
+    row = connection.execute("SELECT * FROM brute_forces WHERE question_id = ?", (question_id,)).fetchone()
+    if row is None:
+        return None
+    brute_force = dict(row)
+    brute_force["verified"] = bool(brute_force["verified"])
+    return brute_force
+
+
+def save_brute_force(connection, question_id, code, source, verified):
+    connection.execute(
+        """
+        INSERT INTO brute_forces (question_id, code, source, verified, updated_at)
+        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT (question_id) DO UPDATE SET
+            code = excluded.code, source = excluded.source,
+            verified = excluded.verified, updated_at = excluded.updated_at
+        """,
+        (question_id, code, source, int(verified)),
+    )

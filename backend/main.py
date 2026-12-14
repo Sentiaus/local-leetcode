@@ -51,28 +51,12 @@ def list_questions():
 @app.get("/api/questions/{slug}")
 def get_question(slug: str):
     connection = db.get_connection()
-    row = connection.execute(
-        "SELECT * FROM questions WHERE slug = ? AND python_starter IS NOT NULL",
-        (slug,),
-    ).fetchone()
-    if row is None:
+    question = db.get_question_by_slug(connection, slug)
+    if question is None:
         connection.close()
         raise HTTPException(status_code=404, detail="Question not found")
-    question = dict(row)
-    for field in ["topics", "examples", "constraints", "hints", "follow_ups", "skipped_examples"]:
-        question[field] = json.loads(question[field])
-
-    test_rows = connection.execute(
-        "SELECT id, kind, input, expected, source FROM test_cases WHERE question_id = ? ORDER BY id",
-        (question["id"],),
-    ).fetchall()
+    question["test_cases"] = db.get_test_cases(connection, question["id"])
     connection.close()
-    question["test_cases"] = []
-    for test_row in test_rows:
-        test_case = dict(test_row)
-        test_case["input"] = json.loads(test_case["input"])
-        test_case["expected"] = json.loads(test_case["expected"])
-        question["test_cases"].append(test_case)
     return question
 
 
@@ -110,27 +94,13 @@ class RunRequest(BaseModel):
 @app.post("/api/questions/{slug}/run")
 def run_question_tests(slug: str, body: RunRequest):
     connection = db.get_connection()
-    row = connection.execute(
-        "SELECT id, description, python_starter FROM questions WHERE slug = ? AND python_starter IS NOT NULL",
-        (slug,),
-    ).fetchone()
-    if row is None:
+    question = db.get_question_by_slug(connection, slug)
+    if question is None:
         connection.close()
         raise HTTPException(status_code=404, detail="Question not found")
-    test_rows = connection.execute(
-        "SELECT id, input, expected FROM test_cases WHERE question_id = ? ORDER BY id",
-        (row["id"],),
-    ).fetchall()
+    test_cases = db.get_test_cases(connection, question["id"])
     connection.close()
-
-    test_cases = []
-    for test_row in test_rows:
-        test_cases.append({
-            "id": test_row["id"],
-            "input": json.loads(test_row["input"]),
-            "expected": json.loads(test_row["expected"]),
-        })
-    return judge.run_tests(body.code, row["python_starter"], row["description"], test_cases)
+    return judge.run_tests(body.code, question["python_starter"], question["description"], test_cases)
 
 
 @app.get("/api/llm/ping")
