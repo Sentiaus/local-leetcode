@@ -128,6 +128,16 @@ React + TypeScript + Vite, in `frontend/`. Built in a Node stage of `backend/Doc
 
 PNGs are diagrams, so they stay pixel-exact; JPEGs were already lossy. Downloads retry 4 times; images that still fail are skipped instead of failing the build. 1,269 of 1,271 are packaged; the other two URLs aren't images (an error page and a draw.io file). The slim Python image doesn't know `.webp`, so `main.py` registers the MIME type.
 
+## Tests
+
+`backend/tests/`, run with `docker compose --profile test run --rm --build tests`. The `tests` Compose service uses a `test` stage of the backend Dockerfile that adds pytest, so pytest isn't in the app image. It joins the `sandbox` network so it can reach the runner. 48 tests, ~7s.
+
+- **Unit tests** for upload validation, example parsing, result comparison, the harness (run directly as a subprocess, no Docker), and brute force generation.
+- **Mocked LLM.** Each brute force test scripts the model's replies for one behaviour: pass first try, fail then pass (and the failure is fed back to the model), fail three times, no examples, non-JSON inputs, and filtering of bad inputs. The judge is mocked too. Model quality isn't tested here; that's for an evaluation run.
+- **Sandbox tests** hit the real runner: infinite loop, 1GB allocation, network access, writing app files, fork bomb, plus Two Sum (correct and wrong), LRU Cache, and a timeout. They skip if the runner isn't reachable.
+- Checked that tests can fail: removing the non-breaking-space fix or the retry loop makes exactly the matching tests fail.
+- Frontend: `npm run check` (TypeScript + oxlint). No UI tests or CI yet.
+
 ## Question support (v1)
 
 - Python only.
