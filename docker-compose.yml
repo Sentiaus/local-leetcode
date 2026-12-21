@@ -2,6 +2,7 @@ services:
   backend:
     build:
       context: ./backend
+      target: app
       additional_contexts:
         frontend: ./frontend
     ports:
@@ -17,6 +18,21 @@ services:
       llm:
         endpoint_var: LLM_URL
         model_var: LLM_MODEL
+
+  tests:
+    profiles:
+      - test
+    build:
+      context: ./backend
+      target: test
+      additional_contexts:
+        frontend: ./frontend
+    environment:
+      RUNNER_URL: http://runner:8001
+    networks:
+      - sandbox
+    depends_on:
+      - runner
 
   runner:
     build: ./runner

@@ -17,7 +17,7 @@ COPY --from=frontend src src
 RUN npm run build
 
 
-FROM python:3.12-slim
+FROM python:3.12-slim AS app
 
 WORKDIR /app
 
@@ -31,3 +31,11 @@ COPY --from=ui /ui/dist static
 COPY . .
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+
+FROM app AS test
+
+COPY requirements-test.txt .
+RUN pip install --no-cache-dir -r requirements-test.txt
+
+CMD ["python", "-m", "pytest"]
