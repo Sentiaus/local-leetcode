@@ -50,3 +50,23 @@ def test_fresh_database_gets_the_same_structure(monkeypatch, tmp_path):
     columns = [row["name"] for row in connection.execute("PRAGMA table_info(questions)")]
     assert "judging_tags" in columns
     assert not os.path.exists(tmp_path / "fresh.db.backup-v0")
+
+
+def test_superscripts_are_restored_for_bank_questions_only(monkeypatch, tmp_path):
+    connection = make_old_database(monkeypatch, tmp_path)
+    connection.execute("UPDATE questions SET constraints = ?, description = ? WHERE slug = '3sum'", (json.dumps(["-105 <= nums[i] <= 105"]), "Return it modulo 109 + 7."))
+    connection.execute(
+        """
+        INSERT INTO questions (slug, title, difficulty, topics, description, examples, constraints, hints, follow_ups, python_starter, source)
+        VALUES ('mine', 'Mine', 'Easy', '[]', 'Return it modulo 109 + 7.', '[]', ?, '[]', '[]', 'class Solution: ...', 'user')
+        """,
+        (json.dumps(["1 <= n <= 105"]),),
+    )
+    connection.commit()
+    db.run_migrations(connection)
+    bank = connection.execute("SELECT description, constraints FROM questions WHERE slug = '3sum'").fetchone()
+    assert json.loads(bank["constraints"]) == ["-10^5 <= nums[i] <= 10^5"]
+    assert bank["description"] == "Return it modulo 10^9 + 7."
+    mine = connection.execute("SELECT description, constraints FROM questions WHERE slug = 'mine'").fetchone()
+    assert json.loads(mine["constraints"]) == ["1 <= n <= 105"]
+    assert mine["description"] == "Return it modulo 109 + 7."

@@ -4,6 +4,7 @@ import sqlite3
 
 from judging_tags import detect_judging_tags
 from parse_examples import parse_examples
+from superscripts import restore_bank_question, restore_constraint, restore_description
 
 DB_PATH = os.environ.get("DB_PATH", "/data/app.db")
 BANK_PATH = os.environ.get("BANK_PATH", "/app/bank/merged_problems.json")
@@ -106,10 +107,21 @@ def add_judging_tags_column(connection):
         connection.execute("UPDATE questions SET judging_tags = ? WHERE id = ?", (json.dumps(tags), row["id"]))
 
 
-# Each migration changes the structure of an existing database. They run in order, once each, on startup.
+def restore_bank_superscripts(connection):
+    rows = connection.execute("SELECT id, description, constraints FROM questions WHERE source = 'bank'").fetchall()
+    for row in rows:
+        constraints = [restore_constraint(constraint) for constraint in json.loads(row["constraints"])]
+        connection.execute(
+            "UPDATE questions SET description = ?, constraints = ? WHERE id = ?",
+            (restore_description(row["description"]), json.dumps(constraints), row["id"]),
+        )
+
+
+# Each migration changes an existing database's structure or fixes its stored data. They run in order, once each, on startup.
 # SQLite's user_version records how many have run. Never edit or reorder one that has shipped; add a new one.
 MIGRATIONS = [
     add_judging_tags_column,
+    restore_bank_superscripts,
 ]
 
 
@@ -207,6 +219,7 @@ def import_bank(connection):
         image_map = json.load(file)
     for question in questions:
         use_local_images(question, image_map)
+        restore_bank_question(question)
         add_question(connection, question, "bank")
     connection.commit()
 
