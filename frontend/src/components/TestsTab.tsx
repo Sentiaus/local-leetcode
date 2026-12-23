@@ -8,6 +8,16 @@ type Props = {
   onDeleted: () => void
 }
 
+function describeJudging(tags: string[]) {
+  if (tags.includes('inner-any-order')) {
+    return 'Answers are compared in any order, including the order inside each inner list.'
+  }
+  if (tags.includes('any-order')) {
+    return 'Answers are compared in any order (the order inside inner lists still matters).'
+  }
+  return 'Answers must match in exactly the same order.'
+}
+
 function TestCaseCard({ testCase, number, onDelete }: { testCase: TestCase; number: number; onDelete?: () => void }) {
   return (
     <div className="test-case-card">
@@ -56,6 +66,10 @@ export default function TestsTab({ question, onDeleted }: Props) {
           onCancel={() => setTestToDelete(null)}
         />
       )}
+      <p className="judging-note">
+        <strong>Judging:</strong> {describeJudging(question.judging_tags)}
+      </p>
+
       <h3>From the examples ({exampleTests.length})</h3>
       {exampleTests.length === 0 && <p className="muted">No examples could be turned into tests.</p>}
       {exampleTests.map((testCase, index) => (

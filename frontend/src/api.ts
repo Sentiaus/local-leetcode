@@ -45,6 +45,7 @@ export type Question = {
   python_starter: string
   source: 'bank' | 'user'
   skipped_examples: SkippedExample[]
+  judging_tags: string[]
   test_cases: TestCase[]
   status: ProgressStatus
 }

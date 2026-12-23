@@ -230,3 +230,10 @@
 .complexity-values code {
   font-size: 18px;
 }
+
+.judging-note {
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 0 0 8px;
+}
