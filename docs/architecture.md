@@ -86,6 +86,21 @@ Known limit: Group Anagrams can't be detected as `inner-any-order`; its text onl
 `backend/db.py` keeps an ordered `MIGRATIONS` list. On startup, `run_migrations` applies the ones past SQLite's `user_version` and bumps it after each. `create_tables` still creates the original schema and migrations bring every database (fresh or existing) to the latest, so there is one path. Before migrating a database that has questions, it is copied to `app.db.backup-v<version>` in the data volume. Shipped migrations are never edited; changes go in a new one.
 
 1. `add_judging_tags_column`: adds `questions.judging_tags` and fills it for existing questions with automatic detection. Applied to the real database on 2026-12-23 with no row counts changed.
+2. `restore_bank_superscripts`: restores lost exponents (below) in bank questions already in the database. Applied 2026-12-23; row counts and a hash of every example and test case were unchanged.
+
+## Lost exponents
+
+The scraper dropped superscripts: `10^4` became `104`, `2^31` became `231`. `backend/superscripts.py` restores them in bank questions on import (and migration 2 fixed existing rows); uploaded questions are left as written. Stored as `10^4`, which the LLM reads too, and shown as a real superscript in the Description tab.
+
+A survey of all 9,264 constraints in the Python bank decided where it's safe:
+
+| Where | What looks like a lost exponent | Real numbers mixed in | Done |
+| --- | --- | --- | --- |
+| Constraints | 3,023 powers of 10 (`10` + one digit), 112 of 2 (`231`, `263`) | None found for these. `216` is real in Pyramid Transition (6^3) | Convert these; leave `216` |
+| Descriptions | 143 `109 + 7` modulo phrases, ~20 others | Yes ("For example, 101 and 1100 are deci-binary") | Only the modulo phrase |
+| Example text | 111 matches | Mostly real input values | Never changed (examples become tests) |
+
+The conversion restores exactly 3,135 exponents in 2,873 constraints and 143 descriptions, matching the survey. Trade-off: a real constraint value from 101 to 109 would be converted wrongly (none found), and Flood Fill-style `< 216` meaning 2^16 stays as 216.
 
 ## Brute force and generated tests
 
