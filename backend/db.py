@@ -117,11 +117,47 @@ def restore_bank_superscripts(connection):
         )
 
 
+def add_attempt_tables(connection):
+    # Times are Unix timestamps (seconds), so elapsed time is simple subtraction.
+    connection.execute(
+        """
+        CREATE TABLE attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            question_id INTEGER NOT NULL REFERENCES questions(id),
+            mode TEXT NOT NULL,
+            time_limit_seconds INTEGER,
+            started_at REAL NOT NULL,
+            paused_at REAL,
+            paused_seconds REAL NOT NULL DEFAULT 0,
+            ended_at REAL,
+            solved INTEGER NOT NULL DEFAULT 0,
+            elapsed_seconds REAL
+        )
+        """
+    )
+    connection.execute(
+        """
+        CREATE TABLE runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            question_id INTEGER NOT NULL REFERENCES questions(id),
+            attempt_id INTEGER REFERENCES attempts(id),
+            code TEXT NOT NULL,
+            passed INTEGER NOT NULL,
+            total INTEGER NOT NULL,
+            elapsed_seconds REAL,
+            created_at REAL NOT NULL
+        )
+        """
+    )
+    connection.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+
+
 # Each migration changes an existing database's structure or fixes its stored data. They run in order, once each, on startup.
 # SQLite's user_version records how many have run. Never edit or reorder one that has shipped; add a new one.
 MIGRATIONS = [
     add_judging_tags_column,
     restore_bank_superscripts,
+    add_attempt_tables,
 ]
 
 
