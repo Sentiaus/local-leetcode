@@ -12,8 +12,3 @@ Automatic tag detection can't tell that Group Anagrams' groups can list their wo
 ## Question browser side panel in the workspace
 
 Make the "← Questions" button open a side panel of questions as small cards you can scroll through without leaving the problem. Open design questions: what each card shows, and which questions appear (everything, a filter such as a topic or difficulty, or user-created playlists).
-
-## Timers and attempt history
-
-- A timer for each question.
-- A record of previous attempts (e.g. when, how long, the code, and how many tests passed).

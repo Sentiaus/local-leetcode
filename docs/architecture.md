@@ -87,6 +87,19 @@ Known limit: Group Anagrams can't be detected as `inner-any-order`; its text onl
 
 1. `add_judging_tags_column`: adds `questions.judging_tags` and fills it for existing questions with automatic detection. Applied to the real database on 2026-12-23 with no row counts changed.
 2. `restore_bank_superscripts`: restores lost exponents (below) in bank questions already in the database. Applied 2026-12-23; row counts and a hash of every example and test case were unchanged.
+3. `add_attempt_tables`: adds `attempts`, `runs`, and `settings` for the timer and history.
+
+## Timer and attempt history
+
+`backend/attempts.py`, tables `attempts`, `runs`, `settings` (migration 3).
+
+- **An attempt** starts on the first keystroke in the editor, can be paused, and ends when every test passes (solved) or the user resets the timer (unsolved). Code the app puts in the editor (Reset to starter, restoring from History) never starts it. After a solved attempt, typing doesn't start a new one; the timer shows the solve time and a "New attempt" button.
+- **Times** are Unix timestamps. Elapsed = (now, or when paused) - started - total paused time. The timer survives reloads because it's stored in the database; the UI ticks locally from the elapsed time it was given.
+- **Runs**: every Run tests click is saved with the code, passed/total, and the timer value. Runs with no attempt in progress (e.g. running restored code without editing) are saved with no attempt and shown as "Runs outside an attempt".
+- **Modes** (Settings): stopwatch counts up; interview counts down 15 / 30 / 45 minutes for Easy / Medium / Hard and then shows overtime in red. The mode is stored on each attempt when it starts, so changing it only affects new attempts.
+- **History tab**: attempts newest first with their runs; clicking a run shows its code read-only with "Restore this code" (behind a confirmation).
+- Endpoints: `GET /api/questions/{slug}/attempt`, `POST .../attempt/start|pause|resume|reset`, `GET .../history`, `GET|PUT /api/settings`.
+- Tested against a sandbox backend (`docker compose run -p 8101:8000 -e DB_PATH=/tmp/copy.db backend ...` on a copy of the database), so the real data wasn't touched.
 
 ## Lost exponents
 
