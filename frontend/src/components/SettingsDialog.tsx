@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { cancelQueuedJobs, generateAllBruteForces, getJobSummary, type JobSummary } from '../api'
+import ConfirmDialog from './ConfirmDialog'
 
 const POLL_MS = 3000
 
 export default function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [summary, setSummary] = useState<JobSummary | null>(null)
   const [message, setMessage] = useState('')
+  const [confirmingGenerateAll, setConfirmingGenerateAll] = useState(false)
 
   useEffect(() => {
     function loadSummary() {
@@ -19,12 +21,7 @@ export default function SettingsDialog({ onClose }: { onClose: () => void }) {
   }, [])
 
   async function handleGenerateAll() {
-    const confirmed = window.confirm(
-      'Generate brute forces and tests for every question? This runs in the background and takes about 10 hours for the whole bank. You can cancel it here at any time.',
-    )
-    if (!confirmed) {
-      return
-    }
+    setConfirmingGenerateAll(false)
     const result = await generateAllBruteForces()
     setMessage(`Queued ${result.queued} questions.`)
     setSummary(await getJobSummary())
@@ -78,12 +75,21 @@ export default function SettingsDialog({ onClose }: { onClose: () => void }) {
           </table>
         )}
         <div className="dialog-actions">
-          <button onClick={handleGenerateAll}>Generate all brute forces</button>
+          <button onClick={() => setConfirmingGenerateAll(true)}>Generate all brute forces</button>
           <button onClick={handleCancel} disabled={queuedCount === 0}>
             Cancel queued jobs
           </button>
         </div>
         {message && <p>{message}</p>}
+        {confirmingGenerateAll && (
+          <ConfirmDialog
+            title="Generate all brute forces?"
+            message="This generates brute forces and tests for every question in the background and takes about 10 hours for the whole bank. You can cancel it here at any time."
+            confirmLabel="Generate"
+            onConfirm={handleGenerateAll}
+            onCancel={() => setConfirmingGenerateAll(false)}
+          />
+        )}
       </div>
     </div>
   )

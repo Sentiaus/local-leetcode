@@ -166,3 +166,26 @@ pre {
 .upload-result ul {
   margin: 4px 0;
 }
+
+.confirm-backdrop {
+  z-index: 30;
+}
+
+.confirm-dialog {
+  width: min(420px, 90vw);
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.confirm-actions {
+  justify-content: flex-end;
+}
+
+button.danger {
+  background: var(--fail);
+  border-color: var(--fail);
+  color: white;
+}

@@ -16,6 +16,7 @@ import {
 } from '../api'
 import BruteForceTab from '../components/BruteForceTab'
 import ComplexityPanel from '../components/ComplexityPanel'
+import ConfirmDialog from '../components/ConfirmDialog'
 import DescriptionTab from '../components/DescriptionTab'
 import TestResults from '../components/TestResults'
 import TestsTab from '../components/TestsTab'
@@ -41,6 +42,7 @@ export default function Workspace() {
   const [complexity, setComplexity] = useState<ComplexityAnalysis | null>(null)
   const [complexityError, setComplexityError] = useState<unknown>(null)
   const [analyzing, setAnalyzing] = useState(false)
+  const [confirmingReset, setConfirmingReset] = useState(false)
 
   useEffect(() => {
     Promise.all([getQuestion(slug), getDraft(slug)])
@@ -98,9 +100,10 @@ export default function Workspace() {
   }
 
   function handleReset() {
-    if (question && window.confirm('Replace your code with the starter code?')) {
+    if (question) {
       handleCodeChange(question.python_starter)
     }
+    setConfirmingReset(false)
   }
 
   async function handleRun() {
@@ -155,6 +158,16 @@ export default function Workspace() {
 
   return (
     <div className="workspace">
+      {confirmingReset && (
+        <ConfirmDialog
+          title="Reset your code?"
+          message="This replaces everything in the editor with the starter code. Your current code will be lost."
+          confirmLabel="Reset"
+          danger
+          onConfirm={handleReset}
+          onCancel={() => setConfirmingReset(false)}
+        />
+      )}
       <section className="workspace-left">
         <nav className="tabs">
           <Link to="/" className="back-link">
@@ -188,7 +201,7 @@ export default function Workspace() {
             {saveState === 'error' && <span className="error-text">Couldn't save draft</span>}
           </span>
           <div className="toolbar-buttons">
-            <button onClick={handleReset}>Reset</button>
+            <button onClick={() => setConfirmingReset(true)}>Reset</button>
             <button onClick={handleAnalyze} disabled={analyzing}>
               Analyze complexity
             </button>
