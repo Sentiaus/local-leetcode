@@ -24,12 +24,13 @@ import BruteForceTab from '../components/BruteForceTab'
 import ComplexityPanel from '../components/ComplexityPanel'
 import ConfirmDialog from '../components/ConfirmDialog'
 import DescriptionTab from '../components/DescriptionTab'
+import HistoryTab from '../components/HistoryTab'
 import TestResults from '../components/TestResults'
 import TestsTab from '../components/TestsTab'
 import Timer from '../components/Timer'
 import './Workspace.css'
 
-type Tab = 'description' | 'brute-force' | 'tests'
+type Tab = 'description' | 'brute-force' | 'tests' | 'history'
 
 const AUTOSAVE_DELAY_MS = 1000
 const JOB_POLL_MS = 2000
@@ -54,6 +55,7 @@ export default function Workspace() {
   const [attemptFetchedAt, setAttemptFetchedAt] = useState(0)
   const [confirmingTimerReset, setConfirmingTimerReset] = useState(false)
   const startingAttempt = useRef(false)
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0)
 
   useEffect(() => {
     Promise.all([getQuestion(slug), getDraft(slug)])
@@ -157,6 +159,7 @@ export default function Workspace() {
       const result = await runTests(slug, code)
       setRunResult(result)
       getAttempt(slug).then((response) => showAttempt(response.attempt))
+      setHistoryRefreshKey((key) => key + 1)
       setSaveState('saved')
       const allPassed = result.total > 0 && result.passed === result.total
       if (allPassed || question.status !== 'solved') {
@@ -233,6 +236,9 @@ export default function Workspace() {
           <button className={activeTab === 'tests' ? 'tab active' : 'tab'} onClick={() => setActiveTab('tests')}>
             Tests ({question.test_cases.length})
           </button>
+          <button className={activeTab === 'history' ? 'tab active' : 'tab'} onClick={() => setActiveTab('history')}>
+            History
+          </button>
         </nav>
         <div className="tab-content">
           {activeTab === 'description' && <DescriptionTab question={question} />}
@@ -240,6 +246,9 @@ export default function Workspace() {
             <BruteForceTab question={question} state={bruteForceState} onSaved={handleBruteForceSaved} />
           )}
           {activeTab === 'tests' && <TestsTab question={question} onDeleted={() => getQuestion(slug).then(setQuestion)} />}
+          {activeTab === 'history' && (
+            <HistoryTab slug={slug} refreshKey={historyRefreshKey} onRestore={setCodeWithoutStartingTimer} />
+          )}
         </div>
       </section>
 
