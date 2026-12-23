@@ -2,6 +2,7 @@ import json
 import os
 import sqlite3
 
+from judging_tags import detect_judging_tags
 from parse_examples import parse_examples
 
 DB_PATH = os.environ.get("DB_PATH", "/data/app.db")
@@ -97,14 +98,52 @@ def create_tables(connection):
     connection.commit()
 
 
+def add_judging_tags_column(connection):
+    connection.execute("ALTER TABLE questions ADD COLUMN judging_tags TEXT NOT NULL DEFAULT '[]'")
+    rows = connection.execute("SELECT id, description, examples FROM questions").fetchall()
+    for row in rows:
+        tags = detect_judging_tags(row["description"], json.loads(row["examples"]))
+        connection.execute("UPDATE questions SET judging_tags = ? WHERE id = ?", (json.dumps(tags), row["id"]))
+
+
+# Each migration changes the structure of an existing database. They run in order, once each, on startup.
+# SQLite's user_version records how many have run. Never edit or reorder one that has shipped; add a new one.
+MIGRATIONS = [
+    add_judging_tags_column,
+]
+
+
+def run_migrations(connection):
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version >= len(MIGRATIONS):
+        return
+    has_questions = connection.execute("SELECT COUNT(*) FROM questions").fetchone()[0] > 0
+    if has_questions:
+        backup_path = f"{DB_PATH}.backup-v{version}"
+        backup = sqlite3.connect(backup_path)
+        connection.backup(backup)
+        backup.close()
+        print(f"Backed up the database to {backup_path} before migrating", flush=True)
+    for number in range(version, len(MIGRATIONS)):
+        MIGRATIONS[number](connection)
+        # PRAGMA can't take a ? parameter; number is an int we control.
+        connection.execute(f"PRAGMA user_version = {number + 1}")
+        connection.commit()
+        print(f"Applied migration {number + 1}: {MIGRATIONS[number].__name__}", flush=True)
+
+
 def insert_question(connection, question, source):
     """Returns the new question's id, or None if the slug already exists."""
+    if "judging_tags" in question:
+        tags = question["judging_tags"]
+    else:
+        tags = detect_judging_tags(question["description"], question.get("examples", []))
     cursor = connection.execute(
         """
         INSERT OR IGNORE INTO questions (
             slug, frontend_id, title, difficulty, topics, description, examples,
-            constraints, hints, follow_ups, python_starter, source
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            constraints, hints, follow_ups, python_starter, source, judging_tags
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             question["problem_slug"],
@@ -119,6 +158,7 @@ def insert_question(connection, question, source):
             json.dumps(question.get("follow_ups", [])),
             question.get("code_snippets", {}).get("python3"),
             source,
+            json.dumps(tags),
         ),
     )
     if cursor.rowcount == 0:
@@ -180,7 +220,7 @@ def get_question_by_slug(connection, slug):
     if row is None:
         return None
     question = dict(row)
-    for field in ["topics", "examples", "constraints", "hints", "follow_ups", "skipped_examples"]:
+    for field in ["topics", "examples", "constraints", "hints", "follow_ups", "skipped_examples", "judging_tags"]:
         question[field] = json.loads(question[field])
     return question
 

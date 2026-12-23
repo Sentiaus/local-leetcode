@@ -23,6 +23,7 @@ from parse_examples import find_starter_shape
 async def lifespan(app):
     connection = db.get_connection()
     db.create_tables(connection)
+    db.run_migrations(connection)
     db.import_bank(connection)
     connection.close()
     threading.Thread(target=jobs.run_worker, daemon=True).start()
