@@ -14,6 +14,23 @@ function cleanDescription(description: string) {
   return keptLines.join('\n').trim()
 }
 
+// The backend stores restored exponents as "10^4"; show them as real superscripts.
+function showExponents(text: string) {
+  const parts = text.split(/(\d+\^\d+)/)
+  return parts.map((part, index) => {
+    const match = part.match(/^(\d+)\^(\d+)$/)
+    if (!match) {
+      return part
+    }
+    return (
+      <span key={index}>
+        {match[1]}
+        <sup>{match[2]}</sup>
+      </span>
+    )
+  })
+}
+
 export default function DescriptionTab({ question }: { question: Question }) {
   return (
     <div className="description-tab">
@@ -26,7 +43,7 @@ export default function DescriptionTab({ question }: { question: Question }) {
         {question.topics.length > 0 && <span className="muted"> · {question.topics.join(', ')}</span>}
       </p>
 
-      <p className="description-text">{cleanDescription(question.description)}</p>
+      <p className="description-text">{showExponents(cleanDescription(question.description))}</p>
 
       {question.examples.map((example, index) => (
         <div key={index} className="example">
@@ -57,7 +74,7 @@ export default function DescriptionTab({ question }: { question: Question }) {
           <ul>
             {question.constraints.map((constraint) => (
               <li key={constraint}>
-                <code>{constraint}</code>
+                <code>{showExponents(constraint)}</code>
               </li>
             ))}
           </ul>
