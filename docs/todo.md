@@ -22,11 +22,6 @@ Climbing Stairs' examples are `n = 2 → 2` and `n = 3 → 3`, so a wrong brute 
 
 Constraints like `2 <= nums.length <= 104` really mean 10^4; the superscripts were lost when the bank was scraped. The LLM sees the same text. A fix needs care, since some numbers like 105 are genuinely 105.
 
-## UI polish
-
-- Add top and bottom padding inside the code editor; the first line sits too close to the toolbar.
-- Replace the browser's native `confirm()` dialogs with an in-app confirmation modal. Used today for deleting a generated test, resetting code to the starter, and Generate all.
-
 ## Generated tests ignore uniqueness constraints
 
 Some generated inputs break constraints like "all elements are unique" (e.g. duplicates in an array that must have distinct values), so their expected outputs come from inputs the problem never allows. The input prompt even asks for "duplicates" as an edge case, which conflicts with these problems. Related to "Better generated inputs" above.
