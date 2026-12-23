@@ -3,6 +3,7 @@ import re
 
 import judge
 import llm
+from compare import results_match
 
 MAX_ATTEMPTS = 3
 GENERATED_INPUT_COUNT = 10
@@ -162,3 +163,35 @@ def build_generated_tests(code, shape, inputs):
         if result["error"] is None:
             test_cases.append({"kind": shape["kind"], "input": test_input, "expected": result["actual"]})
     return test_cases
+
+
+def recompute_generated_tests(code, shape, any_order, old_tests):
+    """Runs an edited brute force on the existing generated tests.
+
+    Returns (new_tests, changes). new_tests holds the new expected outputs; inputs the code errors on are dropped.
+    changes lists every test whose expected output would differ, with the old and new values, so the user can
+    see what an edit would change before saving it.
+    """
+    new_tests = []
+    changes = []
+    for old_test in old_tests:
+        result = judge.run_test_case(code, shape, {"input": old_test["input"]})
+        if result["error"] is not None:
+            changes.append({
+                "test_case_id": old_test["id"],
+                "input": old_test["input"],
+                "old_expected": old_test["expected"],
+                "new_expected": None,
+                "error": result["error"],
+            })
+            continue
+        new_tests.append({"kind": shape["kind"], "input": old_test["input"], "expected": result["actual"]})
+        if not results_match(result["actual"], old_test["expected"], any_order):
+            changes.append({
+                "test_case_id": old_test["id"],
+                "input": old_test["input"],
+                "old_expected": old_test["expected"],
+                "new_expected": result["actual"],
+                "error": None,
+            })
+    return new_tests, changes

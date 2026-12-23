@@ -119,3 +119,45 @@ def test_inputs_the_brute_force_errors_on_are_dropped(monkeypatch):
     inputs = [{"arguments": {"n": 5}}, {"arguments": {"n": 1000}}]
     tests = brute_force.build_generated_tests("code", FUNCTION_SHAPE, inputs)
     assert tests == [{"kind": "function", "input": {"arguments": {"n": 5}}, "expected": 8}]
+
+
+OLD_GENERATED = [
+    {"id": 11, "input": {"arguments": {"n": 4}}, "expected": 5},
+    {"id": 12, "input": {"arguments": {"n": 5}}, "expected": 8},
+    {"id": 13, "input": {"arguments": {"n": 1}}, "expected": 1},
+]
+
+
+def test_recompute_reports_only_tests_whose_expected_output_changes(monkeypatch):
+    # The edited code returns n, so n = 1 still matches but n = 4 and n = 5 change.
+    monkeypatch.setattr(
+        brute_force.judge,
+        "run_test_case",
+        lambda code, shape, test: {"actual": test["input"]["arguments"]["n"], "error": None},
+    )
+    new_tests, changes = brute_force.recompute_generated_tests("code", FUNCTION_SHAPE, False, OLD_GENERATED)
+    assert [test["expected"] for test in new_tests] == [4, 5, 1]
+    assert [(change["test_case_id"], change["old_expected"], change["new_expected"]) for change in changes] == [
+        (11, 5, 4),
+        (12, 8, 5),
+    ]
+
+
+def test_recompute_reports_errors_as_changes_and_drops_those_tests(monkeypatch):
+    monkeypatch.setattr(brute_force.judge, "run_test_case", lambda *args: {"actual": None, "error": "Time limit exceeded"})
+    new_tests, changes = brute_force.recompute_generated_tests("code", FUNCTION_SHAPE, False, OLD_GENERATED[:1])
+    assert new_tests == []
+    assert changes[0]["error"] == "Time limit exceeded"
+    assert changes[0]["new_expected"] is None
+
+
+def test_recompute_with_no_changes(monkeypatch):
+    outputs = {4: 5, 5: 8, 1: 1}
+    monkeypatch.setattr(
+        brute_force.judge,
+        "run_test_case",
+        lambda code, shape, test: {"actual": outputs[test["input"]["arguments"]["n"]], "error": None},
+    )
+    new_tests, changes = brute_force.recompute_generated_tests("code", FUNCTION_SHAPE, False, OLD_GENERATED)
+    assert changes == []
+    assert len(new_tests) == 3

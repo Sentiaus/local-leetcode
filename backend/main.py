@@ -15,6 +15,7 @@ import jobs
 import judge
 import llm
 import validate
+from compare import allows_any_order
 from parse_examples import find_starter_shape
 
 
@@ -178,8 +179,13 @@ def generate_brute_force(slug: str):
     return result
 
 
+class BruteForceEditRequest(BaseModel):
+    code: str
+    confirm_changes: bool = False
+
+
 @app.put("/api/questions/{slug}/brute-force")
-def edit_brute_force(slug: str, body: CodeRequest):
+def edit_brute_force(slug: str, body: BruteForceEditRequest):
     connection = db.get_connection()
     question = get_question_or_404(connection, slug)
     if jobs.get_active_job(connection, question["id"]) is not None:
@@ -201,9 +207,19 @@ def edit_brute_force(slug: str, body: CodeRequest):
             )
 
     # Generated tests keep their inputs, but their expected outputs come from the new brute force.
+    # Examples are often too few to catch a wrong edit, so changed outputs must be confirmed first.
     old_generated_tests = db.get_test_cases(connection, question["id"], "generated")
-    inputs = [test_case["input"] for test_case in old_generated_tests]
-    new_generated_tests = brute_force.build_generated_tests(body.code, shape, inputs)
+    any_order = allows_any_order(question["description"])
+    new_generated_tests, changes = brute_force.recompute_generated_tests(body.code, shape, any_order, old_generated_tests)
+    if changes and not body.confirm_changes:
+        connection.close()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "errors": [f"{len(changes)} of {len(old_generated_tests)} generated tests would change"],
+                "changes": changes,
+            },
+        )
 
     db.save_brute_force(connection, question["id"], body.code, "user", bool(example_tests))
     db.replace_generated_tests(connection, question["id"], new_generated_tests)
@@ -213,6 +229,7 @@ def edit_brute_force(slug: str, body: CodeRequest):
         "verified": bool(example_tests),
         "generated_tests_kept": len(new_generated_tests),
         "generated_tests_dropped": len(old_generated_tests) - len(new_generated_tests),
+        "generated_tests_changed": len(changes),
     }
 
 
