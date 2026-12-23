@@ -1,13 +1,8 @@
 # To-do
 
-## Question tags for judging rules
+## Group Anagrams-style inner order
 
-Let a question carry tags that turn on specific comparison rules, instead of guessing from the description.
-
-- `inner-any-order`: ignore the order inside nested lists too (e.g. Group Anagrams). Today only the outer list is relaxed, so correct Group Anagrams answers can fail.
-- `any-order`: replace the current "any order" phrase detection in the description, which can miss questions that word it differently.
-
-Tags should be settable on bank questions and in uploaded question files.
+Automatic tag detection can't tell that Group Anagrams' groups can list their words in any order: the description only says "You can return the answer in any order." It gets `any-order` but not `inner-any-order`, so correct answers with words in a different order inside a group can still fail. Fix options: a way to set tags on bank questions (UI or a list in the repo), or uploading the question with `judging_tags`.
 
 ## Better generated inputs
 
