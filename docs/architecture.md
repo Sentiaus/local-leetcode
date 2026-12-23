@@ -102,6 +102,8 @@ Questions with no parsed examples get one attempt, saved as `verified = false`.
 
 **Measured** (17 questions, Llama 3.2 3B at ~33 tokens/s): ~14s per question on average, 24s worst. 15/17 verified (13 on the first attempt). 8.9/10 inputs usable on average, but design problems are much worse (LRU Cache, Min Stack: 0-1 usable) because the model gives methods the wrong number of arguments. Adding an explicit rule about argument counts to the prompt didn't help.
 
+**Input prompt fix (2026-12-23).** The old prompt asked for "duplicates" as an edge case, which contradicted problems whose values must be unique. The prompt now restates the constraints with "every input must satisfy ALL of these", and tells the model to respect uniqueness, minimum sizes, and guarantees in the description. Measured on Two Sum, Permutations, and Subsets (3 rounds of 10 inputs each, real model): rule-breaking inputs went from 36% to 18%; duplicates where values must be unique went from 30% to 1%; Two Sum inputs with fewer than 2 numbers went from 5 to 0. Two Sum's "exactly one answer" guarantee is still broken in about half of its inputs; the model doesn't reason about it reliably.
+
 **Known problem:** "usable" only means the brute force didn't crash. Inputs that break the problem's guarantees still produce an expected value. In a Two Sum run, 4 of 7 generated tests were bad: 3 had no valid answer, and 1 had two valid answers. For now these are deleted by hand.
 
 ## UI

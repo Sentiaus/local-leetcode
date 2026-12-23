@@ -11,7 +11,7 @@ Tags should be settable on bank questions and in uploaded question files.
 
 ## Better generated inputs
 
-- Check generated inputs against the problem's constraints before keeping them. Two Sum runs produced inputs with no valid answer (`nums = [5], target = 5`) and with more than one valid answer, which make tests that fail correct solutions.
+- Guarantees in the description still aren't respected. After the prompt fix (2026-12-23), about half of Two Sum's generated inputs have zero or several valid pairs instead of exactly one, which makes tests that can fail correct solutions. Uniqueness and minimum sizes are fixed by the prompt (duplicates went from 30% to 1% of inputs). Next option: have the LLM write an `is_valid(input)` checker from the constraints, keep it only if every example input passes it, and drop generated inputs that fail it (about 3-6s extra per question).
 - Design problems (LRU Cache, Min Stack) get almost no usable generated inputs, because the model passes methods the wrong number of arguments.
 
 ## Brute force edits are only as strict as the examples
@@ -21,10 +21,6 @@ Climbing Stairs' examples are `n = 2 → 2` and `n = 3 → 3`, so a wrong brute 
 ## Lost superscripts in scraped text
 
 Constraints like `2 <= nums.length <= 104` really mean 10^4; the superscripts were lost when the bank was scraped. The LLM sees the same text. A fix needs care, since some numbers like 105 are genuinely 105.
-
-## Generated tests ignore uniqueness constraints
-
-Some generated inputs break constraints like "all elements are unique" (e.g. duplicates in an array that must have distinct values), so their expected outputs come from inputs the problem never allows. The input prompt even asks for "duplicates" as an edge case, which conflicts with these problems. Related to "Better generated inputs" above.
 
 ## Question browser side panel in the workspace
 
