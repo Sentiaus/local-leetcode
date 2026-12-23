@@ -1,6 +1,8 @@
 import Editor from '@monaco-editor/react'
 import { useState } from 'react'
-import { ApiError, saveBruteForce, type BruteForceState, type Question, type RunResult } from '../api'
+import { ApiError, saveBruteForce, type BruteForceState, type GeneratedTestChange, type Question, type RunResult } from '../api'
+import ChangedTests from './ChangedTests'
+import ConfirmDialog from './ConfirmDialog'
 import TestResults from './TestResults'
 
 type Props = {
@@ -39,6 +41,7 @@ export default function BruteForceTab({ question, state, onSaved }: Props) {
   const [message, setMessage] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const [failedResults, setFailedResults] = useState<RunResult | null>(null)
+  const [pendingChanges, setPendingChanges] = useState<GeneratedTestChange[] | null>(null)
 
   // When a new brute force arrives (generated or saved), show it in the editor.
   if (savedCode !== codeLoadedFrom) {
@@ -48,20 +51,31 @@ export default function BruteForceTab({ question, state, onSaved }: Props) {
 
   const jobActive = state?.job?.status === 'queued' || state?.job?.status === 'running'
 
-  async function handleSave() {
+  const generatedTests = question.test_cases.filter((testCase) => testCase.source === 'generated')
+  const generatedTestNumbers = new Map<number, number>()
+  generatedTests.forEach((testCase, index) => generatedTestNumbers.set(testCase.id, index + 1))
+
+  async function handleSave(confirmChanges: boolean) {
     setSaving(true)
     setMessage('')
     setErrors([])
     setFailedResults(null)
+    setPendingChanges(null)
     try {
-      const result = await saveBruteForce(question.slug, code)
-      setMessage(
-        `Saved. ${result.generated_tests_kept} generated tests recomputed` +
-          (result.generated_tests_dropped > 0 ? `, ${result.generated_tests_dropped} dropped because they errored.` : '.'),
-      )
+      const result = await saveBruteForce(question.slug, code, confirmChanges)
+      let savedMessage = `Saved. ${result.generated_tests_kept} generated tests recomputed`
+      if (result.generated_tests_changed > 0) {
+        savedMessage += `, ${result.generated_tests_changed} with a new expected output`
+      }
+      if (result.generated_tests_dropped > 0) {
+        savedMessage += `, ${result.generated_tests_dropped} removed because the brute force errored on them`
+      }
+      setMessage(savedMessage + '.')
       onSaved()
     } catch (error) {
-      if (error instanceof ApiError) {
+      if (error instanceof ApiError && error.changes) {
+        setPendingChanges(error.changes)
+      } else if (error instanceof ApiError) {
         setErrors(error.errors)
         setFailedResults(error.results)
       } else {
@@ -90,8 +104,8 @@ export default function BruteForceTab({ question, state, onSaved }: Props) {
       </div>
 
       <div className="brute-force-actions">
-        <button className="primary" onClick={handleSave} disabled={saving || jobActive}>
-          {saving ? 'Checking against examples…' : 'Save brute force'}
+        <button className="primary" onClick={() => handleSave(false)} disabled={saving || jobActive}>
+          {saving ? 'Checking…' : 'Save brute force'}
         </button>
       </div>
 
@@ -102,6 +116,19 @@ export default function BruteForceTab({ question, state, onSaved }: Props) {
         </p>
       ))}
       {failedResults && <TestResults result={failedResults} testCases={question.test_cases} />}
+
+      {pendingChanges && (
+        <ConfirmDialog
+          title="This edit changes generated tests"
+          message={`${pendingChanges.length} of ${generatedTests.length} generated tests would get a different expected output. The examples alone may not catch a wrong brute force, so check these before saving. Click a test to compare.`}
+          confirmLabel="Save anyway"
+          danger
+          onConfirm={() => handleSave(true)}
+          onCancel={() => setPendingChanges(null)}
+        >
+          <ChangedTests changes={pendingChanges} testNumbers={generatedTestNumbers} />
+        </ConfirmDialog>
+      )}
     </div>
   )
 }

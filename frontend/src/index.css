@@ -189,3 +189,9 @@ button.danger {
   border-color: var(--fail);
   color: white;
 }
+
+.confirm-dialog:has(.changed-tests) {
+  width: min(620px, 92vw);
+  max-height: 85vh;
+  overflow-y: auto;
+}

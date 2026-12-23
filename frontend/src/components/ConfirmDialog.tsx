@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
 type Props = {
   title: string
@@ -7,9 +7,10 @@ type Props = {
   danger?: boolean
   onConfirm: () => void
   onCancel: () => void
+  children?: ReactNode
 }
 
-export default function ConfirmDialog({ title, message, confirmLabel, danger = false, onConfirm, onCancel }: Props) {
+export default function ConfirmDialog({ title, message, confirmLabel, danger = false, onConfirm, onCancel, children }: Props) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -32,6 +33,7 @@ export default function ConfirmDialog({ title, message, confirmLabel, danger = f
       <div className="dialog confirm-dialog" role="alertdialog" onClick={(event) => event.stopPropagation()}>
         <h2>{title}</h2>
         <p>{message}</p>
+        {children}
         <div className="dialog-actions confirm-actions">
           {/* Cancel gets focus, so pressing Enter by accident never confirms. */}
           <button onClick={onCancel} autoFocus>

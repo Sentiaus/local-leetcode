@@ -101,16 +101,26 @@ export type ComplexityAnalysis = {
   explanation: string
 }
 
+export type GeneratedTestChange = {
+  test_case_id: number
+  input: unknown
+  old_expected: unknown
+  new_expected: unknown
+  error: string | null
+}
+
 export class ApiError extends Error {
   status: number
   errors: string[]
   results: RunResult | null
+  changes: GeneratedTestChange[] | null
 
-  constructor(status: number, errors: string[], results: RunResult | null) {
+  constructor(status: number, errors: string[], results: RunResult | null, changes: GeneratedTestChange[] | null) {
     super(errors.join('\n'))
     this.status = status
     this.errors = errors
     this.results = results
+    this.changes = changes
   }
 }
 
@@ -125,6 +135,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (!response.ok) {
     let errors = [`Request failed with status ${response.status}`]
     let results: RunResult | null = null
+    let changes: GeneratedTestChange[] | null = null
     try {
       const data = await response.json()
       if (typeof data.detail === 'string') {
@@ -132,11 +143,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       } else if (data.detail && Array.isArray(data.detail.errors)) {
         errors = data.detail.errors
         results = data.detail.results ?? null
+        changes = data.detail.changes ?? null
       }
     } catch {
       // The body wasn't JSON; keep the status message.
     }
-    throw new ApiError(response.status, errors, results)
+    throw new ApiError(response.status, errors, results, changes)
   }
 
   if (response.status === 204) {
@@ -181,12 +193,15 @@ export function generateBruteForce(slug: string) {
   return request<BruteForceState>('POST', `/api/questions/${slug}/brute-force/generate`)
 }
 
-export function saveBruteForce(slug: string, code: string) {
-  return request<{ verified: boolean; generated_tests_kept: number; generated_tests_dropped: number }>(
-    'PUT',
-    `/api/questions/${slug}/brute-force`,
-    { code },
-  )
+// Without confirmChanges, the backend refuses (409, with the list of changes) if any generated test's
+// expected output would change.
+export function saveBruteForce(slug: string, code: string, confirmChanges: boolean) {
+  return request<{
+    verified: boolean
+    generated_tests_kept: number
+    generated_tests_dropped: number
+    generated_tests_changed: number
+  }>('PUT', `/api/questions/${slug}/brute-force`, { code, confirm_changes: confirmChanges })
 }
 
 export function deleteTestCase(testCaseId: number) {
