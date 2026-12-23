@@ -39,7 +39,7 @@ def describe_question(question):
 
 def check_against_examples(code, question, example_tests):
     """Returns (passed, verdict) where verdict is the judge's full result."""
-    verdict = judge.run_tests(code, question["python_starter"], question["description"], example_tests)
+    verdict = judge.run_tests(code, question["python_starter"], question["judging_tags"], example_tests)
     return verdict["passed"] == verdict["total"], verdict
 
 
@@ -165,7 +165,7 @@ def build_generated_tests(code, shape, inputs):
     return test_cases
 
 
-def recompute_generated_tests(code, shape, any_order, old_tests):
+def recompute_generated_tests(code, shape, judging_tags, old_tests):
     """Runs an edited brute force on the existing generated tests.
 
     Returns (new_tests, changes). new_tests holds the new expected outputs; inputs the code errors on are dropped.
@@ -186,7 +186,7 @@ def recompute_generated_tests(code, shape, any_order, old_tests):
             })
             continue
         new_tests.append({"kind": shape["kind"], "input": old_test["input"], "expected": result["actual"]})
-        if not results_match(result["actual"], old_test["expected"], any_order):
+        if not results_match(result["actual"], old_test["expected"], judging_tags):
             changes.append({
                 "test_case_id": old_test["id"],
                 "input": old_test["input"],

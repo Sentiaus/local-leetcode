@@ -10,6 +10,7 @@ QUESTION = {
     "examples": [{"example_text": "Input: n = 2\nOutput: 2"}],
     "constraints": ["1 <= n <= 45"],
     "python_starter": "class Solution:\n    def climbStairs(self, n: int) -> int:\n        ",
+    "judging_tags": [],
 }
 EXAMPLE_TESTS = [{"id": 1, "input": {"arguments": {"n": 2}}, "expected": 2}]
 FUNCTION_SHAPE = {"kind": "function", "method": "climbStairs", "parameters": ["n"], "parameter_types": {}, "return_type": "int"}
@@ -135,7 +136,7 @@ def test_recompute_reports_only_tests_whose_expected_output_changes(monkeypatch)
         "run_test_case",
         lambda code, shape, test: {"actual": test["input"]["arguments"]["n"], "error": None},
     )
-    new_tests, changes = brute_force.recompute_generated_tests("code", FUNCTION_SHAPE, False, OLD_GENERATED)
+    new_tests, changes = brute_force.recompute_generated_tests("code", FUNCTION_SHAPE, [], OLD_GENERATED)
     assert [test["expected"] for test in new_tests] == [4, 5, 1]
     assert [(change["test_case_id"], change["old_expected"], change["new_expected"]) for change in changes] == [
         (11, 5, 4),
@@ -145,7 +146,7 @@ def test_recompute_reports_only_tests_whose_expected_output_changes(monkeypatch)
 
 def test_recompute_reports_errors_as_changes_and_drops_those_tests(monkeypatch):
     monkeypatch.setattr(brute_force.judge, "run_test_case", lambda *args: {"actual": None, "error": "Time limit exceeded"})
-    new_tests, changes = brute_force.recompute_generated_tests("code", FUNCTION_SHAPE, False, OLD_GENERATED[:1])
+    new_tests, changes = brute_force.recompute_generated_tests("code", FUNCTION_SHAPE, [], OLD_GENERATED[:1])
     assert new_tests == []
     assert changes[0]["error"] == "Time limit exceeded"
     assert changes[0]["new_expected"] is None
@@ -158,6 +159,6 @@ def test_recompute_with_no_changes(monkeypatch):
         "run_test_case",
         lambda code, shape, test: {"actual": outputs[test["input"]["arguments"]["n"]], "error": None},
     )
-    new_tests, changes = brute_force.recompute_generated_tests("code", FUNCTION_SHAPE, False, OLD_GENERATED)
+    new_tests, changes = brute_force.recompute_generated_tests("code", FUNCTION_SHAPE, [], OLD_GENERATED)
     assert changes == []
     assert len(new_tests) == 3

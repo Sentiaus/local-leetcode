@@ -55,7 +55,7 @@ def test_fork_bomb_is_contained_and_runner_keeps_working():
 
 
 TWO_SUM_STARTER = "class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        "
-TWO_SUM_DESCRIPTION = "Return indices of the two numbers that add up to target. You can return the answer in any order."
+TWO_SUM_TAGS = ["any-order"]
 TWO_SUM_TESTS = [
     {"id": 1, "input": {"arguments": {"nums": [2, 7, 11, 15], "target": 9}}, "expected": [0, 1]},
     {"id": 2, "input": {"arguments": {"nums": [3, 2, 4], "target": 6}}, "expected": [1, 2]},
@@ -73,13 +73,13 @@ def test_correct_two_sum_passes_every_test():
         "                return [index, seen[target - number]]\n"
         "            seen[number] = index\n"
     )
-    verdict = judge.run_tests(code, TWO_SUM_STARTER, TWO_SUM_DESCRIPTION, TWO_SUM_TESTS)
+    verdict = judge.run_tests(code, TWO_SUM_STARTER, TWO_SUM_TAGS, TWO_SUM_TESTS)
     assert verdict["passed"] == 3
 
 
 def test_wrong_two_sum_reports_expected_and_actual():
     code = "class Solution:\n    def twoSum(self, nums, target):\n        return [0, 0]\n"
-    verdict = judge.run_tests(code, TWO_SUM_STARTER, TWO_SUM_DESCRIPTION, TWO_SUM_TESTS)
+    verdict = judge.run_tests(code, TWO_SUM_STARTER, TWO_SUM_TAGS, TWO_SUM_TESTS)
     assert verdict["passed"] == 0
     assert verdict["results"][0]["expected"] == [0, 1]
     assert verdict["results"][0]["actual"] == [0, 0]
@@ -116,11 +116,11 @@ def test_lru_cache_design_problem():
         },
         "expected": [None, None, None, 1, None, -1, None, -1, 3, 4],
     }]
-    verdict = judge.run_tests(code, starter, "Design an LRU cache.", tests)
+    verdict = judge.run_tests(code, starter, [], tests)
     assert verdict["passed"] == 1, json.dumps(verdict["results"][0])
 
 
 def test_solution_that_times_out_is_reported():
     code = "class Solution:\n    def twoSum(self, nums, target):\n        while True:\n            pass\n"
-    verdict = judge.run_tests(code, TWO_SUM_STARTER, TWO_SUM_DESCRIPTION, TWO_SUM_TESTS[:1])
+    verdict = judge.run_tests(code, TWO_SUM_STARTER, TWO_SUM_TAGS, TWO_SUM_TESTS[:1])
     assert verdict["results"][0]["error"] == "Time limit exceeded"

@@ -1,5 +1,7 @@
 import json
 
+from judging_tags import ANY_ORDER, INNER_ANY_ORDER
+
 FLOAT_TOLERANCE = 1e-5
 
 
@@ -22,16 +24,28 @@ def values_equal(actual, expected):
     return actual == expected
 
 
-def results_match(actual, expected, any_order):
+def sort_items(items):
+    return sorted(items, key=lambda item: json.dumps(item))
+
+
+def sort_inner_lists(items):
+    sorted_items = []
+    for item in items:
+        if isinstance(item, list):
+            sorted_items.append(sort_items(item))
+        else:
+            sorted_items.append(item)
+    return sorted_items
+
+
+def results_match(actual, expected, judging_tags):
     if values_equal(actual, expected):
         return True
-    # Only the outer list's order is ignored; inner lists must still match exactly.
-    if any_order and isinstance(actual, list) and isinstance(expected, list):
-        sorted_actual = sorted(actual, key=lambda item: json.dumps(item))
-        sorted_expected = sorted(expected, key=lambda item: json.dumps(item))
-        return values_equal(sorted_actual, sorted_expected)
+    if not (isinstance(actual, list) and isinstance(expected, list)):
+        return False
+    if INNER_ANY_ORDER in judging_tags:
+        return values_equal(sort_items(sort_inner_lists(actual)), sort_items(sort_inner_lists(expected)))
+    # With only any-order, inner lists must still match exactly (Permutations: [1,2,3] is not [3,2,1]).
+    if ANY_ORDER in judging_tags:
+        return values_equal(sort_items(actual), sort_items(expected))
     return False
-
-
-def allows_any_order(description):
-    return "any order" in description.lower()

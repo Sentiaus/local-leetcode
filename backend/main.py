@@ -15,7 +15,6 @@ import jobs
 import judge
 import llm
 import validate
-from compare import allows_any_order
 from parse_examples import find_starter_shape
 
 
@@ -117,7 +116,7 @@ def run_question_tests(slug: str, body: CodeRequest):
         connection.close()
         raise HTTPException(status_code=404, detail="Question not found")
     test_cases = db.get_test_cases(connection, question["id"])
-    verdict = judge.run_tests(body.code, question["python_starter"], question["description"], test_cases)
+    verdict = judge.run_tests(body.code, question["python_starter"], question["judging_tags"], test_cases)
     all_passed = verdict["total"] > 0 and verdict["passed"] == verdict["total"]
     db.save_draft(connection, question["id"], body.code)
     db.record_run(connection, question["id"], all_passed)
@@ -210,8 +209,9 @@ def edit_brute_force(slug: str, body: BruteForceEditRequest):
     # Generated tests keep their inputs, but their expected outputs come from the new brute force.
     # Examples are often too few to catch a wrong edit, so changed outputs must be confirmed first.
     old_generated_tests = db.get_test_cases(connection, question["id"], "generated")
-    any_order = allows_any_order(question["description"])
-    new_generated_tests, changes = brute_force.recompute_generated_tests(body.code, shape, any_order, old_generated_tests)
+    new_generated_tests, changes = brute_force.recompute_generated_tests(
+        body.code, shape, question["judging_tags"], old_generated_tests
+    )
     if changes and not body.confirm_changes:
         connection.close()
         raise HTTPException(

@@ -2,7 +2,7 @@ import json
 import os
 import urllib.request
 
-from compare import allows_any_order, results_match
+from compare import results_match
 from parse_examples import find_starter_shape
 
 RUNNER_URL = os.environ.get("RUNNER_URL", "http://runner:8001")
@@ -52,15 +52,14 @@ def run_test_case(code, shape, test_case):
     return result
 
 
-def run_tests(code, starter, description, test_cases):
+def run_tests(code, starter, judging_tags, test_cases):
     shape = find_starter_shape(starter)
-    any_order = allows_any_order(description)
 
     results = []
     passed_count = 0
     for test_case in test_cases:
         result = run_test_case(code, shape, test_case)
-        passed = result["error"] is None and results_match(result["actual"], test_case["expected"], any_order)
+        passed = result["error"] is None and results_match(result["actual"], test_case["expected"], judging_tags)
         if passed:
             passed_count += 1
         results.append({
