@@ -203,7 +203,7 @@ export default function Workspace() {
             theme="vs-dark"
             value={code}
             onChange={handleCodeChange}
-            options={{ minimap: { enabled: false }, fontSize: 14, scrollBeyondLastLine: false }}
+            options={{ minimap: { enabled: false }, fontSize: 14, scrollBeyondLastLine: false, padding: { top: 12, bottom: 12 } }}
           />
         </div>
         <div className="results-panel">

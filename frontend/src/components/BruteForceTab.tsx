@@ -85,7 +85,7 @@ export default function BruteForceTab({ question, state, onSaved }: Props) {
           theme="vs-dark"
           value={code}
           onChange={(value) => setCode(value ?? '')}
-          options={{ minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, readOnly: jobActive }}
+          options={{ minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, readOnly: jobActive, padding: { top: 12, bottom: 12 } }}
         />
       </div>
 
