@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import attempts
 import brute_force
 import db
 import jobs
@@ -120,6 +121,7 @@ def run_question_tests(slug: str, body: CodeRequest):
     all_passed = verdict["total"] > 0 and verdict["passed"] == verdict["total"]
     db.save_draft(connection, question["id"], body.code)
     db.record_run(connection, question["id"], all_passed)
+    attempts.save_run(connection, question["id"], body.code, verdict["passed"], verdict["total"])
     connection.commit()
     connection.close()
     return verdict
@@ -149,6 +151,100 @@ def save_draft(slug: str, body: CodeRequest):
     db.save_draft(connection, question["id"], body.code)
     connection.commit()
     connection.close()
+
+
+def describe_attempt(attempt):
+    """The attempt with its elapsed time worked out now, so the UI can keep the clock ticking from there."""
+    if attempt is None:
+        return None
+    described = dict(attempt)
+    described["elapsed_seconds"] = attempts.elapsed_seconds(attempt, attempts.now())
+    described["solved"] = bool(attempt["solved"])
+    return described
+
+
+@app.get("/api/questions/{slug}/attempt")
+def get_attempt(slug: str):
+    """The attempt in progress, or the most recent one, so a solved question can show its solve time."""
+    connection = db.get_connection()
+    question = get_question_or_404(connection, slug)
+    attempt = attempts.get_latest_attempt(connection, question["id"])
+    connection.close()
+    return {"attempt": describe_attempt(attempt)}
+
+
+@app.post("/api/questions/{slug}/attempt/start")
+def start_attempt(slug: str):
+    connection = db.get_connection()
+    question = get_question_or_404(connection, slug)
+    attempt = attempts.start_attempt(connection, question["id"], question["difficulty"])
+    connection.commit()
+    connection.close()
+    return {"attempt": describe_attempt(attempt)}
+
+
+def change_active_attempt(slug, action):
+    connection = db.get_connection()
+    question = get_question_or_404(connection, slug)
+    attempt = attempts.get_active_attempt(connection, question["id"])
+    if attempt is None:
+        connection.close()
+        raise HTTPException(status_code=404, detail="No attempt in progress")
+    action(connection, attempt)
+    connection.commit()
+    latest = attempts.get_latest_attempt(connection, question["id"])
+    connection.close()
+    return {"attempt": describe_attempt(latest)}
+
+
+@app.post("/api/questions/{slug}/attempt/pause")
+def pause_attempt(slug: str):
+    return change_active_attempt(slug, attempts.pause_attempt)
+
+
+@app.post("/api/questions/{slug}/attempt/resume")
+def resume_attempt(slug: str):
+    return change_active_attempt(slug, attempts.resume_attempt)
+
+
+@app.post("/api/questions/{slug}/attempt/reset")
+def reset_attempt(slug: str):
+    """Ends the attempt unsolved. The next edit starts a new one."""
+    return change_active_attempt(slug, lambda connection, attempt: attempts.end_attempt(connection, attempt, solved=False))
+
+
+@app.get("/api/questions/{slug}/history")
+def get_history(slug: str):
+    connection = db.get_connection()
+    question = get_question_or_404(connection, slug)
+    history = attempts.get_history(connection, question["id"])
+    connection.close()
+    for attempt in history["attempts"]:
+        attempt["solved"] = bool(attempt["solved"])
+    return history
+
+
+class SettingsRequest(BaseModel):
+    timer_mode: str
+
+
+@app.get("/api/settings")
+def get_settings():
+    connection = db.get_connection()
+    mode = attempts.get_timer_mode(connection)
+    connection.close()
+    return {"timer_mode": mode, "interview_limit_seconds": attempts.INTERVIEW_LIMIT_SECONDS}
+
+
+@app.put("/api/settings")
+def save_settings(body: SettingsRequest):
+    if body.timer_mode not in attempts.TIMER_MODES:
+        raise HTTPException(status_code=400, detail={"errors": [f"timer_mode must be one of {', '.join(attempts.TIMER_MODES)}"]})
+    connection = db.get_connection()
+    attempts.set_timer_mode(connection, body.timer_mode)
+    connection.commit()
+    connection.close()
+    return get_settings()
 
 
 @app.get("/api/questions/{slug}/brute-force")
