@@ -57,3 +57,11 @@ def test_starter_syntax_error_reports_line_number():
     errors = validate_question(make_question(code_snippets=broken))
     assert len(errors) == 1
     assert "line 2" in errors[0]
+
+
+def test_judging_tags_are_optional_and_checked():
+    assert validate_question(make_question(judging_tags=["any-order", "inner-any-order"])) == []
+    assert validate_question(make_question(judging_tags=[])) == []
+    errors = validate_question(make_question(judging_tags=["sorted"]))
+    assert len(errors) == 1
+    assert "judging_tags" in errors[0]

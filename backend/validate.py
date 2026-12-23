@@ -1,6 +1,8 @@
 import ast
 import re
 
+from judging_tags import ALLOWED_TAGS
+
 DIFFICULTIES = ["Easy", "Medium", "Hard"]
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 OPTIONAL_STRING_LISTS = ["topics", "constraints", "hints", "follow_ups"]
@@ -63,6 +65,12 @@ def validate_question(question):
         value = question.get(field, [])
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
             errors.append(f"'{field}' must be a list of strings")
+
+    # Optional. When present, it replaces the automatic guess from the description (an empty list means order matters).
+    if "judging_tags" in question:
+        tags = question["judging_tags"]
+        if not isinstance(tags, list) or not all(tag in ALLOWED_TAGS for tag in tags):
+            errors.append(f"'judging_tags' must be a list containing only {', '.join(ALLOWED_TAGS)}")
 
     snippets = question.get("code_snippets")
     starter = snippets.get("python3") if isinstance(snippets, dict) else None
