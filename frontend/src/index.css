@@ -195,3 +195,16 @@ button.danger {
   max-height: 85vh;
   overflow-y: auto;
 }
+
+.timer-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.timer-modes label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}

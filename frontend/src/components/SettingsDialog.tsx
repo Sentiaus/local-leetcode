@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react'
-import { cancelQueuedJobs, generateAllBruteForces, getJobSummary, type JobSummary } from '../api'
+import {
+  cancelQueuedJobs,
+  generateAllBruteForces,
+  getJobSummary,
+  getSettings,
+  saveSettings,
+  type JobSummary,
+  type Settings,
+  type TimerMode,
+} from '../api'
 import ConfirmDialog from './ConfirmDialog'
 
 const POLL_MS = 3000
@@ -8,6 +17,17 @@ export default function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [summary, setSummary] = useState<JobSummary | null>(null)
   const [message, setMessage] = useState('')
   const [confirmingGenerateAll, setConfirmingGenerateAll] = useState(false)
+  const [settings, setSettings] = useState<Settings | null>(null)
+
+  useEffect(() => {
+    getSettings()
+      .then(setSettings)
+      .catch((error: Error) => setMessage(error.message))
+  }, [])
+
+  async function handleTimerModeChange(mode: TimerMode) {
+    setSettings(await saveSettings(mode))
+  }
 
   useEffect(() => {
     function loadSummary() {
@@ -42,6 +62,32 @@ export default function SettingsDialog({ onClose }: { onClose: () => void }) {
           <h2>Settings</h2>
           <button onClick={onClose}>Close</button>
         </div>
+
+        <h3>Timer</h3>
+        <p className="muted">Applies to new attempts. The timer starts when you type in a question.</p>
+        {settings && (
+          <div className="timer-modes">
+            <label>
+              <input
+                type="radio"
+                name="timer-mode"
+                checked={settings.timer_mode === 'stopwatch'}
+                onChange={() => handleTimerModeChange('stopwatch')}
+              />
+              Stopwatch: counts up until you solve it
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="timer-mode"
+                checked={settings.timer_mode === 'interview'}
+                onChange={() => handleTimerModeChange('interview')}
+              />
+              Interview: counts down {settings.interview_limit_seconds.Easy / 60} / {settings.interview_limit_seconds.Medium / 60} /{' '}
+              {settings.interview_limit_seconds.Hard / 60} minutes for Easy / Medium / Hard, then shows overtime
+            </label>
+          </div>
+        )}
 
         <h3>Brute force generation</h3>
         <p className="muted">
