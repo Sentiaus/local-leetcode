@@ -224,3 +224,70 @@ export function cancelQueuedJobs() {
 export function analyzeComplexity(slug: string, code: string) {
   return request<ComplexityAnalysis>('POST', `/api/questions/${slug}/complexity`, { code })
 }
+
+export type TimerMode = 'stopwatch' | 'interview'
+
+export type Attempt = {
+  id: number
+  question_id: number
+  mode: TimerMode
+  time_limit_seconds: number | null
+  started_at: number
+  paused_at: number | null
+  paused_seconds: number
+  ended_at: number | null
+  solved: boolean
+  elapsed_seconds: number
+}
+
+export type Run = {
+  id: number
+  attempt_id: number | null
+  code: string
+  passed: number
+  total: number
+  elapsed_seconds: number | null
+  created_at: number
+}
+
+export type History = {
+  attempts: (Attempt & { runs: Run[] })[]
+  other_runs: Run[]
+}
+
+export type Settings = {
+  timer_mode: TimerMode
+  interview_limit_seconds: Record<string, number>
+}
+
+export function getAttempt(slug: string) {
+  return request<{ attempt: Attempt | null }>('GET', `/api/questions/${slug}/attempt`)
+}
+
+export function startAttempt(slug: string) {
+  return request<{ attempt: Attempt }>('POST', `/api/questions/${slug}/attempt/start`)
+}
+
+export function pauseAttempt(slug: string) {
+  return request<{ attempt: Attempt }>('POST', `/api/questions/${slug}/attempt/pause`)
+}
+
+export function resumeAttempt(slug: string) {
+  return request<{ attempt: Attempt }>('POST', `/api/questions/${slug}/attempt/resume`)
+}
+
+export function resetAttempt(slug: string) {
+  return request<{ attempt: Attempt }>('POST', `/api/questions/${slug}/attempt/reset`)
+}
+
+export function getHistory(slug: string) {
+  return request<History>('GET', `/api/questions/${slug}/history`)
+}
+
+export function getSettings() {
+  return request<Settings>('GET', '/api/settings')
+}
+
+export function saveSettings(timerMode: TimerMode) {
+  return request<Settings>('PUT', '/api/settings', { timer_mode: timerMode })
+}

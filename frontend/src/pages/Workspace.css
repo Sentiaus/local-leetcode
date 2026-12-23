@@ -237,3 +237,20 @@
   padding: 8px 12px;
   margin: 0 0 8px;
 }
+
+.timer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-clock {
+  min-width: 64px;
+  text-align: right;
+}
+
+.timer-button {
+  padding: 2px 8px;
+  font-size: 12px;
+}

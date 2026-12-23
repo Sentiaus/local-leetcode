@@ -1,14 +1,20 @@
 import Editor from '@monaco-editor/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   analyzeComplexity,
   generateBruteForce,
+  getAttempt,
   getBruteForce,
   getDraft,
   getQuestion,
+  pauseAttempt,
+  resetAttempt,
+  resumeAttempt,
   runTests,
   saveDraft,
+  startAttempt,
+  type Attempt,
   type BruteForceState,
   type ComplexityAnalysis,
   type Question,
@@ -20,6 +26,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import DescriptionTab from '../components/DescriptionTab'
 import TestResults from '../components/TestResults'
 import TestsTab from '../components/TestsTab'
+import Timer from '../components/Timer'
 import './Workspace.css'
 
 type Tab = 'description' | 'brute-force' | 'tests'
@@ -43,6 +50,10 @@ export default function Workspace() {
   const [complexityError, setComplexityError] = useState<unknown>(null)
   const [analyzing, setAnalyzing] = useState(false)
   const [confirmingReset, setConfirmingReset] = useState(false)
+  const [attempt, setAttempt] = useState<Attempt | null>(null)
+  const [attemptFetchedAt, setAttemptFetchedAt] = useState(0)
+  const [confirmingTimerReset, setConfirmingTimerReset] = useState(false)
+  const startingAttempt = useRef(false)
 
   useEffect(() => {
     Promise.all([getQuestion(slug), getDraft(slug)])
@@ -51,6 +62,15 @@ export default function Workspace() {
         setCode(draftResponse.draft ? draftResponse.draft.code : loadedQuestion.python_starter)
       })
       .catch((error: Error) => setLoadError(error.message))
+  }, [slug])
+
+  function showAttempt(latest: Attempt | null) {
+    setAttempt(latest)
+    setAttemptFetchedAt(Date.now() / 1000)
+  }
+
+  useEffect(() => {
+    getAttempt(slug).then((response) => showAttempt(response.attempt))
   }, [slug])
 
   // Opening a question asks for its brute force; the backend skips this if one already exists.
@@ -94,16 +114,36 @@ export default function Workspace() {
     return () => clearTimeout(timer)
   }, [code, saveState, slug])
 
-  function handleCodeChange(value: string | undefined) {
-    setCode(value ?? '')
+  // For code the app puts in the editor (Reset, restoring from History). Never starts the timer.
+  function setCodeWithoutStartingTimer(value: string) {
+    setCode(value)
     setSaveState('unsaved')
+  }
+
+  // Only typing starts the timer. A solved attempt stays finished until "New attempt" is clicked.
+  function handleTyping(value: string | undefined) {
+    setCodeWithoutStartingTimer(value ?? '')
+    const noAttemptRunning = attempt === null || (attempt.ended_at !== null && !attempt.solved)
+    if (noAttemptRunning && !startingAttempt.current) {
+      startingAttempt.current = true
+      startAttempt(slug)
+        .then((response) => showAttempt(response.attempt))
+        .finally(() => {
+          startingAttempt.current = false
+        })
+    }
   }
 
   function handleReset() {
     if (question) {
-      handleCodeChange(question.python_starter)
+      setCodeWithoutStartingTimer(question.python_starter)
     }
     setConfirmingReset(false)
+  }
+
+  function handleTimerReset() {
+    setConfirmingTimerReset(false)
+    resetAttempt(slug).then((response) => showAttempt(response.attempt))
   }
 
   async function handleRun() {
@@ -116,6 +156,7 @@ export default function Workspace() {
     try {
       const result = await runTests(slug, code)
       setRunResult(result)
+      getAttempt(slug).then((response) => showAttempt(response.attempt))
       setSaveState('saved')
       const allPassed = result.total > 0 && result.passed === result.total
       if (allPassed || question.status !== 'solved') {
@@ -168,6 +209,16 @@ export default function Workspace() {
           onCancel={() => setConfirmingReset(false)}
         />
       )}
+      {confirmingTimerReset && (
+        <ConfirmDialog
+          title="Reset the timer?"
+          message="This ends the current attempt as unsolved and keeps it in History. A new attempt starts when you next type."
+          confirmLabel="Reset timer"
+          danger
+          onConfirm={handleTimerReset}
+          onCancel={() => setConfirmingTimerReset(false)}
+        />
+      )}
       <section className="workspace-left">
         <nav className="tabs">
           <Link to="/" className="back-link">
@@ -200,6 +251,14 @@ export default function Workspace() {
             {saveState === 'unsaved' && 'Saving…'}
             {saveState === 'error' && <span className="error-text">Couldn't save draft</span>}
           </span>
+          <Timer
+            attempt={attempt}
+            fetchedAt={attemptFetchedAt}
+            onPause={() => pauseAttempt(slug).then((response) => showAttempt(response.attempt))}
+            onResume={() => resumeAttempt(slug).then((response) => showAttempt(response.attempt))}
+            onReset={() => setConfirmingTimerReset(true)}
+            onNewAttempt={() => startAttempt(slug).then((response) => showAttempt(response.attempt))}
+          />
           <div className="toolbar-buttons">
             <button onClick={() => setConfirmingReset(true)}>Reset</button>
             <button onClick={handleAnalyze} disabled={analyzing}>
@@ -215,7 +274,7 @@ export default function Workspace() {
             language="python"
             theme="vs-dark"
             value={code}
-            onChange={handleCodeChange}
+            onChange={handleTyping}
             options={{ minimap: { enabled: false }, fontSize: 14, scrollBeyondLastLine: false, padding: { top: 12, bottom: 12 } }}
           />
         </div>
