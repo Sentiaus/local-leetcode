@@ -111,11 +111,18 @@ def generate_inputs(question, shape, example_tests):
     else:
         sample_text = ""
 
+    constraints = "\n".join(f"- {constraint}" for constraint in question["constraints"])
     prompt = (
         describe_question(question)
-        + f"\n\nWrite {GENERATED_INPUT_COUNT} small, varied test inputs for this problem. "
-        "Every input must satisfy the constraints, but keep them small: lists of at most 8 elements, "
-        "strings of at most 8 characters, small numbers. Include edge cases like the smallest allowed sizes and duplicates. "
+        + f"\n\nWrite {GENERATED_INPUT_COUNT} small, varied test inputs for this problem.\n\n"
+        f"Every input must satisfy ALL of these constraints:\n{constraints}\n\n"
+        "Rules:\n"
+        "- If the description or constraints say values are unique or distinct, never repeat a value.\n"
+        "- If the description guarantees something (for example, that exactly one answer exists), "
+        "every input must make that guarantee true.\n"
+        "- Respect the minimum sizes in the constraints.\n"
+        "- Keep inputs small: lists of at most 8 elements, strings of at most 8 characters, small numbers.\n"
+        "- Include edge cases the constraints allow, such as the smallest allowed sizes.\n\n"
         f"Reply with only a JSON array of {GENERATED_INPUT_COUNT} objects. Each object has exactly these keys: {keys}."
         + sample_text
     )
